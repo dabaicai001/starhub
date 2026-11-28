@@ -291,9 +291,9 @@ function toolHintFor(value: StarHubToolContextValue): string | null {
  */
 export function apply(ctx: Context, config: Config): void {
   const turnContexts = new WeakMap<Agent, { turn: number; signal: AbortSignal; value: StarHubToolContextValue }>()
-  ctx.provide('starhub-turn-target', (agent: Agent): TurnTarget | undefined => {
+  ctx.provide('starhub-turn-target', (agent: Agent, signal?: AbortSignal): TurnTarget | undefined => {
     const active = turnContexts.get(agent)
-    if (active === undefined || active.signal.aborted) return undefined
+    if (active === undefined || active.signal.aborted || (signal !== undefined && active.signal !== signal)) return undefined
     const { assetId, pinTarget, terminalSessionId, database } = active.value
     if (!pinTarget || !assetId) return undefined
     return {

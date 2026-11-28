@@ -43,6 +43,7 @@ import {
 } from './transport.ts'
 import { liveUpgradeHandler, LIVE_UPGRADE_ROUTE } from './live.ts'
 import { eventsHandler, invokeHandler, DEFAULT_INVOKE_TIMEOUT_MS, MAX_INVOKE_TIMEOUT_MS } from './workbench.ts'
+import { observeSshConnections, SSH_SUMMARY_SERVICE } from './ssh-summary.ts'
 
 export const name = 'starhub-bridge'
 export const inject = ['tools', 'webServer']
@@ -177,13 +178,15 @@ export async function apply(ctx: Context, config: BridgeConfig = {}): Promise<vo
     const peer = createBridgePeer(sidecar)
     ctx.provide(BRIDGE_TRANSPORT_SERVICE, peer)
     ctx.provide(BRIDGE_NOTIFICATIONS_SERVICE, notifications)
+    const sshSummary = observeSshConnections(sidecar)
+    ctx.provide(SSH_SUMMARY_SERVICE, sshSummary.service)
     registerStatusTool(ctx, () => sidecar)
     // 工作台 API(React 工作台的调用/事件面;独立组合里没有 Tauri IPC)。
     ctx.effect(
       () => ctx.webServer.register({
         kind: 'exact',
         path: '/starhub/api/invoke',
-        handler: invokeHandler(sidecar, invokeOptions),
+        handler: invokeHandler(sshSummary.transport, invokeOptions),
       }),
       'starhub-bridge: /starhub/api/invoke route',
     )
