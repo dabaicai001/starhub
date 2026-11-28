@@ -35,9 +35,6 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 /** 启动总预算(冷启动:Node + 首次物化 profile + sidecar ping)。 */
 const DEFAULT_TIMEOUT_MS = 90_000
 
-/** bundle 包名与它的安装目录名(与 build-plugin-bundle.mjs 的缺省一致)。 */
-const BUNDLE_NAME = '@starhub/dsh-plugin'
-
 function parseArgs(argv) {
   const values = {
     bundle: join(repoRoot, 'dist-plugin'), keep: false, port: 0, timeout: DEFAULT_TIMEOUT_MS, spec: null,
@@ -158,20 +155,21 @@ function resolveNode() {
  * 记一条 `file:` 加一个链接,本脚本复刻的正是它落盘后的样子。
  * @param home - 一次性 DSH_HOME。
  * @param bundleDir - 组装好的 bundle 绝对路径。
+ * @param bundleName - 清单中声明的安装包名。
  * @param port - webserver 端口。
  * @returns profile 目录。
  */
-function materializeProfile(home, bundleDir, port, installed = false) {
+function materializeProfile(home, bundleDir, bundleName, port, installed = false) {
   const profileDir = join(home, 'profiles', 'web')
   mkdirSync(profileDir, { recursive: true })
 
   writeFileSync(join(profileDir, 'package.json'), `${JSON.stringify({
     name: 'dsh-profile-web',
     private: true,
-    dependencies: installed ? {} : { [BUNDLE_NAME]: `file:${bundleDir}` },
+    dependencies: installed ? {} : { [bundleName]: `file:${bundleDir}` },
     dsh: { profile: { bundles: installed
       ? ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app']
-      : ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', BUNDLE_NAME] } },
+      : ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', bundleName] } },
   }, undefined, 2)}\n`)
 
   writeFileSync(join(profileDir, 'pnpm-workspace.yaml'), 'packages:\n  - .\n\nnodeLinker: hoisted\nautoInstallPeers: false\n')
@@ -187,15 +185,15 @@ function materializeProfile(home, bundleDir, port, installed = false) {
 
   if (installed) return profileDir
 
-  const scopedRoot = join(profileDir, 'node_modules', '@starhub')
-  mkdirSync(scopedRoot, { recursive: true })
+  const installDir = join(profileDir, 'node_modules', bundleName)
+  mkdirSync(dirname(installDir), { recursive: true })
   // 关键:落成**真实目录**而不是链接。
   //
   // pnpm 安装(注册表 / git / tarball)把包解开在 `<profile>/node_modules/.pnpm/…`,
   // realpath 在 profile 树内;而「本地目录路径」安装是 link,realpath 指向仓库外,
   // Node 默认按 realpath 解析 → 行模块里的 `@deepseek-ai/*` 裸 import 不会被 dsh
   // 的运行时解析层接管,插件会 "failed to import"。这里复刻的是 pnpm 安装后的布局。
-  cpSync(bundleDir, join(scopedRoot, 'dsh-plugin'), { recursive: true })
+  cpSync(bundleDir, installDir, { recursive: true })
 
   return profileDir
 }
@@ -207,9 +205,10 @@ function materializeProfile(home, bundleDir, port, installed = false) {
  * `dsh.bundle.patch` 的包名追加进 `dsh.profile.bundles`。
  * @param profileDir - profile 目录。
  * @param spec - 安装 spec(tarball 绝对路径 / 包名 / git 地址)。
+ * @param bundleName - 清单中声明的安装包名。
  * @throws 当 pnpm 非零退出时。
  */
-function installSpec(profileDir, spec) {
+function installSpec(profileDir, spec, bundleName) {
   const { spawnSync } = require$('node:child_process')
   if (/["\r\n]/.test(spec)) throw new Error(`安装 spec 含引号或换行,拒绝拼命令: ${spec}`)
   // Windows 上 pnpm 是 .cmd,不经 shell 起不来;spec 已拒绝引号/换行,命令串只多一层双引号。
@@ -224,7 +223,7 @@ function installSpec(profileDir, spec) {
   const manifestPath = join(profileDir, 'package.json')
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
   const bundles = manifest.dsh.profile.bundles
-  if (!bundles.includes(BUNDLE_NAME)) bundles.push(BUNDLE_NAME)
+  if (!bundles.includes(bundleName)) bundles.push(bundleName)
   writeFileSync(manifestPath, `${JSON.stringify(manifest, undefined, 2)}\n`)
 }
 
@@ -258,15 +257,19 @@ async function main() {
     }
   }
 
+  const bundleName = JSON.parse(readFileSync(join(options.bundle, 'package.json'), 'utf8')).name
+  if (typeof bundleName !== 'string' || !/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/u.test(bundleName)) {
+    throw new Error('组装产物的 package.json 缺少有效包名')
+  }
   const port = options.port === 0 ? await pickPort() : options.port
   const home = mkdtempSync(join(tmpdir(), 'starhub-plugin-smoke-'))
-  const profileDir = materializeProfile(home, options.bundle, port, options.spec !== null)
+  const profileDir = materializeProfile(home, options.bundle, bundleName, port, options.spec !== null)
   console.log(`[plugin-smoke] DSH_HOME ${home}`)
   console.log(`[plugin-smoke] profile  ${profileDir}`)
   console.log(`[plugin-smoke] port     ${port}`)
   if (options.spec !== null) {
     console.log(`[plugin-smoke] 安装     pnpm add ${options.spec}`)
-    installSpec(profileDir, options.spec)
+    installSpec(profileDir, options.spec, bundleName)
   }
 
   // ── 2. boot 宿主进程(刻意不设 STARHUB_GO_SIDECAR / STARHUB_WINDOW_DIST) ──
@@ -355,9 +358,9 @@ async function main() {
       const cookie = (login.headers.getSetCookie?.() ?? []).map(value => value.split(';')[0]).join('; ')
       const page = await fetch(`http://127.0.0.1:${port}/`, { headers: cookie === '' ? {} : { cookie } })
       const html = await page.text()
-      check('客户端半边进入 boot 图(HTML 含 @starhub/dsh-plugin)',
-        page.status === 200 && html.includes(BUNDLE_NAME),
-        `status=${page.status} 含包名=${html.includes(BUNDLE_NAME)}`
+      check(`客户端半边进入 boot 图(HTML 含 ${bundleName})`,
+        page.status === 200 && html.includes(bundleName),
+        `status=${page.status} 含包名=${html.includes(bundleName)}`
         + (page.status === 404
           ? '(索引路由不可用:宿主安装树里没有 apps/web/dist——检查官方 @deepseek-ai/dsh 安装是否完整)'
           : ''))

@@ -9,8 +9,8 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.149.0-cyan)]()
-[![Platform](https://img.shields.io/badge/platform-Windows%20首发%20%7C%20macOS%20%2F%20Linux%20规划中-blue)]()
+[![Version](https://img.shields.io/badge/version-v0.149.1-cyan)]()
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
 
@@ -59,28 +59,28 @@
 
 ## 当前版本
 
-### v0.149.0 (2026-11-29)
-- ✨ 支持与独立的 AI 用户画像插件联动，按 SSH 终端连接读写远端服务器摘要。联动开关默认关闭。
+### v0.149.1 (2026-11-29)
+- 🔧 GitHub Release 提供 Windows x64、Linux x64 和 macOS Apple Silicon 三个插件安装包。每个包都带对应平台的两个 sidecar，并通过官方 DSH 安装冒烟。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 下载
 
-[GitHub Releases](https://github.com/dabaicai001/starhub/releases) 提供 **纯插件包**:
+[GitHub Releases](https://github.com/dabaicai001/starhub/releases) 提供三份插件安装包，每份都带对应平台的两个 sidecar 和工作台资源。
 
 | 平台 | 产物 |
 |---|---|
-| Windows x64 | `starhub-dsh-plugin-<版本>-win-x64.tgz`(含两个 sidecar 与工作台 dist) |
+| Windows x64 | `starhub-dsh-plugin-<版本>-win-x64.tgz` |
+| Linux x64 | `starhub-dsh-plugin-<版本>-linux-x64.tgz` |
+| macOS Apple Silicon | `starhub-dsh-plugin-<版本>-mac-arm64.tgz` |
 
-装法:先装官方 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness),在它的
-插件页「添加插件」里粘贴包名 `@starhub/dsh-plugin@<版本>`,或粘贴上面那个 tarball 的绝对路径 / Release URL。
-DSH 0.2.2+ 对注册表安装的 bundle 支持插件页原地更新(Versions / Update),tarball 安装则是卸载重装。
+在官方 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的「插件 → 添加插件」里粘贴对应 `.tgz` 的 Release URL 或本地绝对路径。Windows 和 macOS 可用官方桌面端，Linux 可用 `dsh web`。
+
+如果 Windows x64 的对应版本已发布到 npm，也可以输入 `@starhub/dsh-plugin@<版本>`。DSH 0.2.2+ 上，通过注册表安装的包支持在插件页原地更新，通过 `.tgz` 安装时使用卸载重装。
 
 > **不再提供 StarHub 品牌的 Electron 安装包(.exe)**(v0.143.0 起)。桌面壳、签名与更新栈归上游,
 > StarHub 只交付「插件 + 两个 sidecar 子进程 + 静态资产」;理由与迁移过程见
 > [docs/P3-删除vendor记录.md](./docs/P3-删除vendor记录.md)。
->
-> **Linux / macOS 暂不发版**:包内是两个平台相关的 sidecar 二进制,等 sidecar 产物矩阵出来再扩。
 
 ## 开发
 

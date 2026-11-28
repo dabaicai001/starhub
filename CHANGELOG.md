@@ -9,6 +9,12 @@
 
 ---
 
+## [0.149.1] - 2026-11-29
+
+### 变更
+
+- GitHub Release 提供 Windows x64、Linux x64 和 macOS Apple Silicon 三个插件安装包。每个包都带对应平台的两个 sidecar，并通过官方 DSH 安装冒烟。
+
 ## [0.149.0] - 2026-11-29
 
 ### 新增

@@ -13,7 +13,7 @@ StarHub 是 DevOps 桌面应用,单一窗口整合:数据库客户端(MySQL / Po
 | 仓库 | https://github.com/dabaicai001/starhub |
 | 主分支 | `main` |
 | 协议 | MIT |
-| 当前版本 | v0.149.0(支持与独立的 AI 用户画像插件联动，按 SSH 终端连接读写远端服务器摘要。联动开关默认关闭。) |
+| 当前版本 | v0.149.1(GitHub Release 提供 Windows x64、Linux x64 和 macOS Apple Silicon 三个插件安装包。每个包都带对应平台的两个 sidecar，并通过官方 DSH 安装冒烟。) |
 
 ## 架构一句话
 
@@ -149,4 +149,4 @@ npm run version              # 版本号同步(见下)
 
 ---
 
-*最后更新: 2026-11-29 (v0.149.0)*
+*最后更新: 2026-11-29 (v0.149.1)*

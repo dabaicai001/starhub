@@ -363,8 +363,8 @@ AI 助手)作为**一个 DSH 组合包**装进当前 profile。本包 \`${packag
 
 ## 安装
 
-- 插件页 → 添加插件 → 填包名 \`${packageName}@${version}\`(注册表安装,可原地更新)。
-- 离线场景可改填 Release 上的 \`.tgz\` 地址;这种安装方式**没有**插件页更新。
+- 在「插件 → 添加插件」粘贴当前平台的 Release \`.tgz\` 地址或本地绝对路径。
+- 如果 Windows x64 的对应版本已发布到注册表，也可填写包名 \`${packageName}@${version}\` 以使用原地更新。
 
 ## 更新
 
@@ -785,8 +785,8 @@ async function main() {
     console.log('[bundle] 在 dsh 插件页「添加插件」里粘贴下面任一个:')
     console.log(`  本地文件  ${packed}`)
     const url = releaseAssetUrl(version, basename(packed))
-    if (url !== null) console.log(`  Release   ${url}(推 tag 后由 plugin-bundle.yml 自动上传)`)
-    console.log(`  注册表    ${options.name}@${version}(可原地更新;先用 npm run plugin:publish 发布)`)
+    if (url !== null) console.log(`  Release   ${url}(推 tag 后由 release.yml 发布)`)
+    console.log(`  注册表    ${options.name}@${version}(需已发布本平台版本)`)
   } else {
     console.log('[bundle] 在 dsh 插件页「添加插件」里粘贴这个绝对路径:')
     console.log(`  ${options.out}`)
@@ -819,7 +819,7 @@ function platformTag() {
 }
 
 /**
- * Release 资产 URL(推 tag 后由 `plugin-bundle.yml` 上传同名资产)。
+ * Release 资产 URL(推 tag 后由 `release.yml` 上传同名资产)。
  * @param version - 包版本(去掉前缀 v)。
  * @param assetName - 资产文件名。
  * @returns https URL,或在读不到 GitHub remote 时返回 null。
