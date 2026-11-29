@@ -317,17 +317,23 @@ async function main() {
     const ready = await waitForHttp(port, options.timeout)
     if (ready === null) throw new Error(`webserver 在 ${options.timeout}ms 内未就绪\n${diagnosticLog()}`)
     console.log(`[plugin-smoke] webserver 就绪(GET / → ${ready.status})`)
+    const origin = `http://127.0.0.1:${port}`
+    const token = await waitForToken(() => logTail.join(''), 20_000)
+    if (token === null) throw new Error('CLI 未打印 webserver 登录 token')
+    const login = await fetch(`${origin}/?token=${token}`, { redirect: 'manual' })
+    const cookie = login.headers.getSetCookie().map(value => value.split(';')[0]).join('; ')
+    if (!cookie) throw new Error(`webserver 登录未返回 cookie，HTTP ${login.status}`)
 
     // ① host-static:工作台 dist 来自包内(没有 windowDist / env 注入)
-    const workbench = await fetch(`http://127.0.0.1:${port}/starhub-react/`)
+    const workbench = await fetch(`${origin}/starhub-react/`, { headers: { cookie } })
     const workbenchText = await workbench.text()
     check('GET /starhub-react/ 由包内 dist 提供',
       workbench.status === 200 && workbenchText.includes('<html'),
       `status=${workbench.status} body=${workbenchText.slice(0, 120)}`)
 
-    const invoke = (cmd, args = {}) => fetch(`http://127.0.0.1:${port}/starhub/api/invoke`, {
+    const invoke = (cmd, args = {}) => fetch(`${origin}/starhub/api/invoke`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { cookie, 'content-type': 'application/json' },
       body: JSON.stringify({ cmd, args }),
       signal: AbortSignal.timeout(options.timeout),
     }).then(response => response.json())
@@ -347,8 +353,8 @@ async function main() {
       JSON.stringify(bogusBody).slice(0, 200))
 
     // ④ 工作台事件面:SSE 共享连接
-    const events = await fetch(`http://127.0.0.1:${port}/starhub/api/events`, {
-      headers: { accept: 'text/event-stream' },
+    const events = await fetch(`${origin}/starhub/api/events`, {
+      headers: { cookie, accept: 'text/event-stream' },
     })
     const eventsType = events.headers.get('content-type') ?? ''
     check('GET /starhub/api/events 是 SSE 流',
@@ -357,38 +363,31 @@ async function main() {
     await events.body?.cancel()
 
     // ⑤ 客户端半边:`dsh.client` 扫描把行并入 boot 图(window.__DSH_BOOT__)
-    const token = await waitForToken(() => logTail.join(''), 20_000)
-    if (token === null) {
-      check('取到 webserver 登录 token', false, 'CLI 未打印 ?token=')
-    } else {
-      const login = await fetch(`http://127.0.0.1:${port}/?token=${token}`, { redirect: 'manual' })
-      const cookie = (login.headers.getSetCookie?.() ?? []).map(value => value.split(';')[0]).join('; ')
-      const page = await fetch(`http://127.0.0.1:${port}/`, { headers: cookie === '' ? {} : { cookie } })
-      const html = await page.text()
-      check(`客户端半边进入 boot 图(HTML 含 ${bundleName})`,
-        page.status === 200 && html.includes(bundleName),
-        `status=${page.status} 含包名=${html.includes(bundleName)}`
-        + (page.status === 404
-          ? '(索引路由不可用:宿主安装树里没有 apps/web/dist——检查官方 @deepseek-ai/dsh 安装是否完整)'
-          : ''))
-      const profileModules = [...html.matchAll(/"id"\s*:\s*"([^"]+)"/g)]
-        .filter(([, id]) => id === USER_PROFILE.name)
-      check('AI 用户画像只加载一个浏览器模块', profileModules.length === 1, `模块数=${profileModules.length}`)
+    const page = await fetch(`${origin}/`, { headers: { cookie } })
+    const html = await page.text()
+    check(`客户端半边进入 boot 图(HTML 含 ${bundleName})`,
+      page.status === 200 && html.includes(bundleName),
+      `status=${page.status} 含包名=${html.includes(bundleName)}`
+      + (page.status === 404
+        ? '(索引路由不可用:宿主安装树里没有 apps/web/dist——检查官方 @deepseek-ai/dsh 安装是否完整)'
+        : ''))
+    const profileModules = [...html.matchAll(/"id"\s*:\s*"([^"]+)"/g)]
+      .filter(([, id]) => id === USER_PROFILE.name)
+    check('AI 用户画像只加载一个浏览器模块', profileModules.length === 1, `模块数=${profileModules.length}`)
 
-      const settings = await fetch(`http://127.0.0.1:${port}/api/settings/describe`, {
-        method: 'POST',
-        headers: { cookie, 'content-type': 'application/json' },
-        body: JSON.stringify({ type: 'client-request', rpcId: crypto.randomUUID(), method: 'settings/describe', payload: { args: {} } }),
-        signal: AbortSignal.timeout(options.timeout),
-      })
-      const settingsBody = await settings.json()
-      const profiles = settingsBody.result?.value?.namespaces?.filter(entry => entry.ns === USER_PROFILE.row) ?? []
-      const profile = JSON.parse(profiles[0]?.value?.document ?? 'null')
-      check('AI 用户画像只有一份可编辑设置，学习与 SSH 摘要默认关闭',
-        profiles.length === 1 && profiles[0].autoGenerate === false
-        && profile?.enabled === false && profile.autoLearn === false && profile.sshSummary === false,
-        `HTTP ${settings.status}，画像设置数=${profiles.length}`)
-    }
+    const settings = await fetch(`${origin}/api/settings/describe`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ type: 'client-request', rpcId: crypto.randomUUID(), method: 'settings/describe', payload: { args: {} } }),
+      signal: AbortSignal.timeout(options.timeout),
+    })
+    const settingsBody = await settings.json()
+    const profiles = settingsBody.result?.value?.namespaces?.filter(entry => entry.ns === USER_PROFILE.row) ?? []
+    const profile = JSON.parse(profiles[0]?.value?.document ?? 'null')
+    check('AI 用户画像只有一份可编辑设置，学习与 SSH 摘要默认关闭',
+      profiles.length === 1 && profiles[0].autoGenerate === false
+      && profile?.enabled === false && profile.autoLearn === false && profile.sshSummary === false,
+      `HTTP ${settings.status}，画像设置数=${profiles.length}`)
   } catch (error) {
     failures += 1
     console.log(`  FAIL 冒烟异常 — ${error instanceof Error ? error.message : String(error)}`)

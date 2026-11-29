@@ -287,6 +287,10 @@ jobs:
           if [[ "$ASSET_PLATFORM" == 'linux-x64' ]]; then
             standalone_spec=$(node -p 'require("./package.json").devDependencies["@starhub/dsh-user-profile"]')
             node scripts/smoke-plugin-bundle.mjs --spec "$asset" --standalone-spec "$standalone_spec" --timeout 180000
+            host_dir="$RUNNER_TEMP/dsh-latest"
+            npm install --prefix "$host_dir" --registry https://registry.npmjs.org --no-save --no-package-lock --no-audit --no-fund @deepseek-ai/dsh@latest
+            STARHUB_DSH_CLI="$host_dir/node_modules/@deepseek-ai/dsh/lib/bin.js" \
+              node scripts/smoke-plugin-bundle.mjs --spec "$asset" --timeout 180000
           fi
       - name: Upload plugin tarball
         uses: actions/upload-artifact@v4

@@ -13,7 +13,7 @@ StarHub 是 DevOps 桌面应用,单一窗口整合:数据库客户端(MySQL / Po
 | 仓库 | https://github.com/dabaicai001/starhub |
 | 主分支 | `main` |
 | 协议 | MIT |
-| 当前版本 | v0.150.0(Windows、Linux 和 macOS 的 StarHub 安装包自带 AI 用户画像，可在 DSH 设置中编辑特质。画像也可单独安装，两种安装方式共用同一份画像。自动学习和 SSH 服务器摘要默认关闭。) |
+| 当前版本 | v0.150.1(内置 AI 用户画像升级到 0.1.2，支持 DSH 0.2.2-rc.5。发布验收覆盖 DSH 的最低支持版本和 npm `latest`，并定期用 `latest` 和 `alpha` 检查已发布的 StarHub 包。) |
 
 ## 架构一句话
 
@@ -73,6 +73,8 @@ starhub/
 ```
 
 StarHub 安装包也随包交付独立仓库 [starhub-user-profile](https://github.com/dabaicai001/starhub-user-profile) 发布的画像插件。构建用根锁文件固定发布包，组合包与独立包沿用相同的模块名和设置行 ID。画像源码与独立发行由子项目维护。
+
+发布时保留锁定的 DSH 构建基线，并用 npm `latest` 额外验收新组合包。`.github/workflows/dsh-compatibility.yml` 每日用官方 `latest` 和 `alpha` 验收最新发布的 Linux 包。
 
 ## 技术栈速查
 
@@ -151,4 +153,4 @@ npm run version              # 版本号同步(见下)
 
 ---
 
-*最后更新: 2026-11-29 (v0.150.0)*
+*最后更新: 2026-11-29 (v0.150.1)*

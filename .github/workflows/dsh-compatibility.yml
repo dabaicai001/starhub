@@ -1,0 +1,44 @@
+name: Test released StarHub against current DSH
+
+on:
+  schedule:
+    - cron: '43 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke released bundle on DSH ${{ matrix.channel }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [latest, alpha]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '10.30.3'
+      - name: Install and smoke test the published Linux bundle
+        shell: bash
+        env:
+          CHANNEL: ${{ matrix.channel }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          host_dir="$RUNNER_TEMP/dsh-$CHANNEL"
+          bundle_dir="$RUNNER_TEMP/starhub"
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern 'starhub-dsh-plugin-*-linux-x64.tgz' --dir "$bundle_dir"
+          archives=("$bundle_dir"/*.tgz)
+          test "${#archives[@]}" -eq 1
+          tar -xzf "${archives[0]}" -C "$bundle_dir"
+          npm install --prefix "$host_dir" --registry https://registry.npmjs.org --no-save --no-package-lock --no-audit --no-fund "@deepseek-ai/dsh@$CHANNEL"
+          STARHUB_DSH_CLI="$host_dir/node_modules/@deepseek-ai/dsh/lib/bin.js" \
+            node scripts/smoke-plugin-bundle.mjs --bundle "$bundle_dir/package" --spec "${archives[0]}" --timeout 180000
