@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.150.1-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.150.2-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,8 +59,8 @@
 
 ## 当前版本
 
-### v0.150.1 (2026-11-29)
-- 🐛 内置 AI 用户画像升级到 0.1.2，支持 DSH 0.2.2-rc.5。发布验收覆盖 DSH 的最低支持版本和 npm `latest`，并定期用 `latest` 和 `alpha` 检查已发布的 StarHub 包。
+### v0.150.2 (2026-11-29)
+- 🔧 内置 AI 用户画像升级到 0.1.4。设置页采用主题化开关、维度筛选、统一空状态和内联编辑器，适配 DSH 的浅色和深色主题。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 
@@ -76,7 +76,7 @@
 
 在官方 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的「插件 → 添加插件」里粘贴对应 `.tgz` 的 Release URL 或本地绝对路径。Windows 和 macOS 可用官方桌面端，Linux 可用 `dsh web`。
 
-StarHub 0.150.1 的三端安装包自带 **AI 用户画像**。在 DSH 0.2.2-rc.3 或更新版本的「设置 → AI 用户画像」可查看、编辑特质，或开启自动学习和 SSH 服务器摘要。只需要画像功能时，可以安装同样支持这些 DSH 版本的 [独立画像插件 0.1.2 或更新版本](https://github.com/dabaicai001/starhub-user-profile/releases)。同一个 DSH profile 中，两种安装方式共用已保存的画像。
+StarHub 三端安装包自带 **AI 用户画像**。在 DSH 0.2.2-rc.3 或更新版本的「设置 → AI 用户画像」可查看、编辑特质，或开启自动学习和 SSH 服务器摘要。只需要画像功能时，可以安装 [独立画像插件](https://github.com/dabaicai001/starhub-user-profile/releases)。同一个 DSH profile 中，两种安装方式共用已保存的画像。
 
 如果同一个 DSH profile 里还装着独立画像 0.1.1，请先用新版 `.tgz` 更新独立包。DSH 0.2.2-rc.5 会优先解析单独安装的包。
 
