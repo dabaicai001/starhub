@@ -4,8 +4,7 @@
  * 守的是三条**安装能不能成功**的硬约束(每一条都踩过或差点踩到,见
  * docs/纯插件化-适配清单.md):
  *
- * 1. 包必须**自包含**:不能有 dependencies / peerDependencies——本地目录安装是
- *    link,依赖不会被装;而 `@deepseek-ai/dsh*` 的 peer 会被兼容门判不兼容;
+ * 1. 包必须**自包含**:唯一的依赖是随 tarball 交付的 AI 用户画像;
  * 2. 行名必须落在 exports 上,且**有一个裸包名行**承载客户端半边——dsh 的
  *    client-modules 只把「裸包名」行当客户端行(`exactPackageSpecifier` 对子路径
  *    返回 undefined),客户端半边挂在纯子路径行上会静默不加载;
@@ -26,6 +25,7 @@ import { createRequire } from 'node:module'
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const {
   PLUGINS,
+  USER_PROFILE,
   CLIENT_PLUGIN,
   ICON_SVG,
   DSH_ENGINE_RANGE,
@@ -52,9 +52,10 @@ function templateRowIds() {
   return [...text.matchAll(/^\s*- id: (\S+)$/gm)].map(match => match[1])
 }
 
-test('bundle 清单自包含:无 dependencies / peerDependencies / scripts', () => {
+test('bundle 清单自包含:唯一依赖随包交付，且无 peerDependencies / scripts', () => {
   const manifest = renderManifest(PACKAGE_NAME, VERSION)
-  assert.equal(manifest.dependencies, undefined)
+  assert.deepEqual(manifest.dependencies, { [USER_PROFILE.name]: USER_PROFILE.version })
+  assert.deepEqual(manifest.bundleDependencies, [USER_PROFILE.name])
   assert.equal(manifest.peerDependencies, undefined)
   assert.equal(manifest.devDependencies, undefined)
   assert.equal(manifest.scripts, undefined)
@@ -128,8 +129,8 @@ test('每个 insert 行都有对应 exports / package.json(缺一个就 failed t
   const document = require(join(repoRoot, 'node_modules', 'js-yaml'))
     .load(renderPatch(PACKAGE_NAME))
   const rows = document.flatMap(entry => entry.insert)
-  assert.equal(rows.length, PLUGINS.length)
-  for (const row of rows) {
+  assert.equal(rows.length, PLUGINS.length + 1)
+  for (const row of rows.filter(row => row.id !== USER_PROFILE.row)) {
     const subpath = row.name === PACKAGE_NAME ? '.' : `./${row.name.slice(PACKAGE_NAME.length + 1)}`
     const target = manifest.exports[subpath]
     assert.ok(typeof target === 'string', `行 ${row.id} 缺 exports["${subpath}"]`)
@@ -137,6 +138,17 @@ test('每个 insert 行都有对应 exports / package.json(缺一个就 failed t
     // 子路径插件各自带一份 manifest(展示元数据与解析都按最近祖先 manifest 找)
     if (subpath !== '.') assert.ok(manifest.exports[`${subpath}/package.json`] !== undefined)
   }
+})
+
+test('组合包的画像行与独立发布包一致，共用 settings 命名空间', () => {
+  const yaml = require('js-yaml')
+  const manifestPath = require.resolve(`${USER_PROFILE.name}/package.json`)
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+  const standalone = yaml.load(readFileSync(join(dirname(manifestPath), manifest.dsh.bundle.patch), 'utf8'))
+  const bundled = yaml.load(renderPatch(PACKAGE_NAME)).flatMap(entry => entry.insert)
+    .filter(row => row.id === USER_PROFILE.row)
+  assert.deepEqual(bundled, standalone.flatMap(entry => entry.insert))
+  assert.equal(manifest.version, USER_PROFILE.version)
 })
 
 test('bundle 是纯 insert:不覆盖 webserver / permission / session-query-sqlite 等上游行', () => {
@@ -150,7 +162,7 @@ test('bundle 是纯 insert:不覆盖 webserver / permission / session-query-sqli
 test('行 id 与 provisioning 模板一致(id 是用户覆盖与开关的公共标识)', () => {
   const document = require(join(repoRoot, 'node_modules', 'js-yaml'))
     .load(renderPatch(PACKAGE_NAME))
-  const ids = document.flatMap(entry => entry.insert).map(row => row.id)
+  const ids = document.flatMap(entry => entry.insert).map(row => row.id).filter(id => id !== USER_PROFILE.row)
   for (const id of ids) {
     // tool-session-query / mcp-client 是随 dsh 出货的行,不进 bundle(避免解析不到)
     assert.ok(templateRowIds().includes(id), `${id} 不在 provisioning 模板里`)

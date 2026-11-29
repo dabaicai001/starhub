@@ -13,7 +13,7 @@ StarHub 是 DevOps 桌面应用,单一窗口整合:数据库客户端(MySQL / Po
 | 仓库 | https://github.com/dabaicai001/starhub |
 | 主分支 | `main` |
 | 协议 | MIT |
-| 当前版本 | v0.149.1(GitHub Release 提供 Windows x64、Linux x64 和 macOS Apple Silicon 三个插件安装包。每个包都带对应平台的两个 sidecar，并通过官方 DSH 安装冒烟。) |
+| 当前版本 | v0.150.0(Windows、Linux 和 macOS 的 StarHub 安装包自带 AI 用户画像，可在 DSH 设置中编辑特质。画像也可单独安装，两种安装方式共用同一份画像。自动学习和 SSH 服务器摘要默认关闭。) |
 
 ## 架构一句话
 
@@ -38,7 +38,7 @@ starhub/
 │   └── bin/                  # 构建输出 starhub-sidecar[.exe]
 │
 ├── packages/                # StarHub 自有 workspace(P1 起;P1 详情见 docs/P1-独立构建迁移记录.md)
-│   ├── starhub/             # 发布组合的 9 个插件:approval-bridge / bridge / client-nav /
+│   ├── starhub/             # 发布组合的 9 个自有插件:approval-bridge / bridge / client-nav /
 │   │                        # domain-events / host-static / live-context /
 │   │                        # session-registry / tool-context / tools
 │   └── shims/client-runtime # @deepseek-ai/dsh-client-runtime 兼容垫片(上游已删该包,整体是 StarHub 的)
@@ -54,7 +54,7 @@ starhub/
 │
 ├── scripts/
 │   ├── build-plugin-bundle.mjs  # 纯插件形态:拼出自包含 bundle(→ dist-plugin/,--pack 出 .tgz)
-│   ├── smoke-plugin-bundle.mjs  # 纯插件形态:pnpm 安装 + 官方宿主冒烟(五条断言)
+│   ├── smoke-plugin-bundle.mjs  # 纯插件形态:pnpm 安装 + 官方宿主冒烟(含画像)
 │   ├── publish-plugin-bundle.mjs # 把 bundle 发到注册表(插件页原地更新)
 │   ├── build-client-bundle.mjs  # client-nav 客户端半边(esbuild + CSS Modules 内联)
 │   ├── clean-lib.mjs         # 清各包 lib/ 与工作台 dist/
@@ -71,6 +71,8 @@ starhub/
 ├── test-sftp/               # SSH/SFTP stub + 桥兼容验收脚本
 └── tests/                   # node --test 单测(utils、AI 上下文/滚动/记忆、SSH prompt/cwd/后台任务、bundle 组装、workflow YAML)
 ```
+
+StarHub 安装包也随包交付独立仓库 [starhub-user-profile](https://github.com/dabaicai001/starhub-user-profile) 发布的画像插件。构建用根锁文件固定发布包，组合包与独立包沿用相同的模块名和设置行 ID。画像源码与独立发行由子项目维护。
 
 ## 技术栈速查
 
@@ -99,7 +101,7 @@ npm run test:plugin-bundle   # bundle 组装/行清单/图标单测
 npm run plugin:bundle        # 纯插件形态:组装 dist-plugin/(加 --pack 出 .tgz,粘进 dsh 插件页)
 npm run plugin:pack          # 同上并打 tarball(Windows PowerShell 下 `npm run x -- --pack` 会被吞参,故单列一个脚本)
 npm run plugin:publish       # 把组装好的 bundle 发到注册表(DSH 0.2.2+ 插件页原地更新;先 --dry-run 验)
-npm run smoke:plugin-bundle  # 纯插件形态:真 pnpm 安装 + 官方宿主冒烟(五条断言)
+npm run smoke:plugin-bundle  # 纯插件形态:真 pnpm 安装 + 官方宿主冒烟(含画像设置与客户端加载)
 npm run verify:bridge-compat # 真 sidecar 二进制 ↔ 桥兼容层全工具面验收
 npm run verify:ai-cancel     # 「停止生成」真链路验收:运行中关闭通道 / 排队中不下发 / 连接仍可用
 
@@ -149,4 +151,4 @@ npm run version              # 版本号同步(见下)
 
 ---
 
-*最后更新: 2026-11-29 (v0.149.1)*
+*最后更新: 2026-11-29 (v0.150.0)*

@@ -11,24 +11,26 @@
  *      (本地目录安装时 pnpm 建的就是它),
  *   3. 该包自己的 `cordis.patch.yml`。
  *
- * 断言五条:
+ * 断言:
  *   - 工作台 `GET /starhub-react/` 由**包内 dist** 提供(host-static 自解析);
  *   - `get_assets` 和 SQLite 连接测试均成功，分别验证包内 Rust 和 Go sidecar;
  *   - 未知命令回 `method not found`(错误通路);
  *   - `GET /starhub/api/events` 是 SSE 流;
  *   - `GET /plugins/@starhub/dsh-plugin/client.js` 不是 404(客户端半边被
  *     `dsh.client` 扫描并下发)。
+ *   - AI 用户画像的宿主设置和浏览器模块都只加载一份。
  *
  * 用法:
  *   node scripts/smoke-plugin-bundle.mjs [--bundle <dir>] [--keep] [--port <n>] [--timeout <ms>]
  */
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
+import { USER_PROFILE } from './build-plugin-bundle.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -38,6 +40,7 @@ const DEFAULT_TIMEOUT_MS = 90_000
 function parseArgs(argv) {
   const values = {
     bundle: join(repoRoot, 'dist-plugin'), keep: false, port: 0, timeout: DEFAULT_TIMEOUT_MS, spec: null,
+    standaloneSpec: null,
   }
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
@@ -50,6 +53,7 @@ function parseArgs(argv) {
     switch (arg) {
       case '--bundle': values.bundle = resolve(next()); break
       case '--spec': values.spec = next(); break
+      case '--standalone-spec': values.standaloneSpec = next(); break
       case '--keep': values.keep = true; break
       case '--port': values.port = Number.parseInt(next(), 10); break
       case '--timeout': values.timeout = Number.parseInt(next(), 10); break
@@ -67,6 +71,7 @@ function usage() {
     '  --bundle <dir>   已组装好的 bundle 目录,缺省 dist-plugin。',
     '  --spec <spec>    改用真 pnpm 安装(`pnpm add <spec>`,缺省用 --bundle 的目录拷贝),',
     '                   传 tarball 路径即可复刻插件页的安装动作。',
+    '  --standalone-spec <spec>  再安装一份独立 AI 用户画像，验证同一 profile 内共存。',
     '  --keep           冒烟结束后保留临时 DSH_HOME(排查用)。',
     '  --port <n>       webserver 端口,缺省 0(内核分配)。',
     '  --timeout <ms>   启动总预算,缺省 90000。',
@@ -262,7 +267,7 @@ async function main() {
     throw new Error('组装产物的 package.json 缺少有效包名')
   }
   const port = options.port === 0 ? await pickPort() : options.port
-  const home = mkdtempSync(join(tmpdir(), 'starhub-plugin-smoke-'))
+  const home = mkdtempSync(join(realpathSync.native(tmpdir()), 'starhub-plugin-smoke-'))
   const profileDir = materializeProfile(home, options.bundle, bundleName, port, options.spec !== null)
   console.log(`[plugin-smoke] DSH_HOME ${home}`)
   console.log(`[plugin-smoke] profile  ${profileDir}`)
@@ -271,6 +276,7 @@ async function main() {
     console.log(`[plugin-smoke] 安装     pnpm add ${options.spec}`)
     installSpec(profileDir, options.spec, bundleName)
   }
+  if (options.standaloneSpec !== null) installSpec(profileDir, options.standaloneSpec, USER_PROFILE.name)
 
   // ── 2. boot 宿主进程(刻意不设 STARHUB_GO_SIDECAR / STARHUB_WINDOW_DIST) ──
   const env = {
@@ -283,7 +289,7 @@ async function main() {
   // An empty string is still a configured binary path to the Rust sidecar.
   delete env.STARHUB_GO_SIDECAR
   delete env.STARHUB_WINDOW_DIST
-  const child = spawn(node.executable, [node.cliBin, 'web'], {
+  const child = spawn(node.executable, [node.cliBin, 'web', '--no-open'], {
     cwd: home,
     stdio: ['ignore', 'pipe', 'pipe'],
     env,
@@ -305,10 +311,11 @@ async function main() {
       console.log(`  FAIL ${label} — ${detail}`)
     }
   }
+  const diagnosticLog = () => logTail.join('').replace(/([?&]token=)[^\s&]+/g, '$1[redacted]')
 
   try {
     const ready = await waitForHttp(port, options.timeout)
-    if (ready === null) throw new Error(`webserver 在 ${options.timeout}ms 内未就绪\n${logTail.join('')}`)
+    if (ready === null) throw new Error(`webserver 在 ${options.timeout}ms 内未就绪\n${diagnosticLog()}`)
     console.log(`[plugin-smoke] webserver 就绪(GET / → ${ready.status})`)
 
     // ① host-static:工作台 dist 来自包内(没有 windowDist / env 注入)
@@ -364,11 +371,27 @@ async function main() {
         + (page.status === 404
           ? '(索引路由不可用:宿主安装树里没有 apps/web/dist——检查官方 @deepseek-ai/dsh 安装是否完整)'
           : ''))
+      const profileModules = [...html.matchAll(/"id"\s*:\s*"([^"]+)"/g)]
+        .filter(([, id]) => id === USER_PROFILE.name)
+      check('AI 用户画像只加载一个浏览器模块', profileModules.length === 1, `模块数=${profileModules.length}`)
+
+      const settings = await fetch(`http://127.0.0.1:${port}/api/settings/describe`, {
+        method: 'POST',
+        headers: { cookie, 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'client-request', rpcId: crypto.randomUUID(), method: 'settings/describe', payload: { args: {} } }),
+        signal: AbortSignal.timeout(options.timeout),
+      })
+      const settingsBody = await settings.json()
+      const profiles = settingsBody.result?.value?.namespaces?.filter(entry => entry.ns === USER_PROFILE.row) ?? []
+      const profile = JSON.parse(profiles[0]?.value?.document ?? 'null')
+      check('AI 用户画像只有一份可编辑设置，学习与 SSH 摘要默认关闭',
+        profiles.length === 1 && profiles[0].autoGenerate === false
+        && profile?.enabled === false && profile.autoLearn === false && profile.sshSummary === false,
+        `HTTP ${settings.status}，画像设置数=${profiles.length}`)
     }
   } catch (error) {
     failures += 1
     console.log(`  FAIL 冒烟异常 — ${error instanceof Error ? error.message : String(error)}`)
-    console.log(logTail.join(''))
   } finally {
     child.kill()
     await new Promise((r) => {
@@ -384,7 +407,7 @@ async function main() {
     rmSync(home, { recursive: true, force: true })
   }
   console.log(`[plugin-smoke] 结果:${failures === 0 ? '全部通过' : `${failures} 项失败`}`)
-  if (failures !== 0) console.log(logTail.join(''))
+  if (failures !== 0) console.log(diagnosticLog())
   process.exit(failures === 0 ? 0 : 1)
 }
 

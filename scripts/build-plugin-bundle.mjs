@@ -3,14 +3,12 @@
  * StarHub 纯插件化(DSH bundle 形态)组装脚本。
  *
  * 目标产物是一个**自包含的 DSH 组合包**:在 dsh 插件页「添加插件」里粘贴它的
- * 绝对路径即可安装(本地目录安装 = pnpm link,不装依赖、不联网)。因此本脚本
- * 只做一件事:把九个 StarHub 内置插件的运行时段 + 工作台 dist + 两个 sidecar
- * 二进制拼进一个包目录,并生成该包自己的 `package.json` 与 `cordis.patch.yml`。
+ * tarball 地址或文件路径即可安装。脚本将九个 StarHub 内置插件、AI 用户画像、
+ * 工作台 dist 和两个 sidecar 二进制装入组合包，并生成 package.json 和 cordis.patch.yml。
  *
- * 三条形态约束(见 docs/纯插件化-适配清单.md):
- * 1. **零运行时依赖**:行模块只 import `@deepseek-ai/dsh-*` / `@deepseek-ai/schemastery`,
- *    这些由 dsh 安装树的运行时解析层供给(profile-resolution/installRuntimeInterception),
- *    所以包里不需要 node_modules;
+ * 形态约束(见 docs/纯插件化-适配清单.md):
+ * 1. **安装无需下载依赖**:DSH 提供 `@deepseek-ai/*` 运行时，AI 用户画像以
+ *    npm bundled dependency 随 tarball 交付，沿用独立包的模块名和设置行 ID;
  * 2. **零 peer 声明**:dsh 的兼容门只校验 `@deepseek-ai/dsh*` 的 peer;`workspace:^`
  *    在非 workspace 安装下既不可解析又会被判不兼容,本产物一个都不声明;
  * 3. **资产包内自解析**:sidecar 落在 bridge 模块同级的 `sidecar/`(Rust 侧按 exe
@@ -141,6 +139,9 @@ const CLIENT_INJECT = [
 /** 产物默认名与输出目录。 */
 const DEFAULT_NAME = '@starhub/dsh-plugin'
 const DEFAULT_OUT = join(repoRoot, 'dist-plugin')
+
+// DSH Loader 按行 ID 挂载插件。两种安装方式声明同一行，Settings 沿用原有命名空间。
+const USER_PROFILE = { name: '@starhub/dsh-user-profile', row: 'starhub-user-profile', version: '0.1.1' }
 
 /**
  * DSH 运行时范围(npm `engines.dsh`)。
@@ -274,6 +275,7 @@ function renderPatch(packageName) {
       }
     }
   }
+  lines.push(`    - id: ${USER_PROFILE.row}`, `      name: '${USER_PROFILE.name}'`)
   lines.push('')
   return lines.join('\n')
 }
@@ -322,6 +324,8 @@ function renderManifest(packageName, version) {
     os: [BUILD_OS],
     cpu: [BUILD_ARCH],
     publishConfig: { access: 'public' },
+    dependencies: { [USER_PROFILE.name]: USER_PROFILE.version },
+    bundleDependencies: [USER_PROFILE.name],
     exports,
     dsh: {
       bundle: {
@@ -384,6 +388,9 @@ DSH 0.2.2-rc.1 起,插件页只给「从注册表按本名安装」的第三方 
 
 包内有一个导航入口和八个宿主模块，分别处理静态资源、工具上下文、桥接、工具面、
 审批桥、会话注册表、域事件和直播上下文。
+
+包内包含 AI 用户画像 ${USER_PROFILE.version}，可在兼容的 DSH 中打开「设置 → AI 用户画像」查看、编辑特质并启用学习。自动学习与 SSH 服务器摘要默认关闭。
+[独立安装包](https://github.com/dabaicai001/starhub-user-profile/releases)也可单独使用。同一个 DSH profile 中的两种安装方式共用画像设置。
 
 ## 数据与权限
 
@@ -463,6 +470,7 @@ async function assertBundle(outDir, manifest, patchText, packageName) {
       for (const row of rows) {
         const name = row?.name
         if (typeof name !== 'string') { problems.push(`行 ${row?.id} 缺少 name`); continue }
+        if (row.id === USER_PROFILE.row && name === USER_PROFILE.name) continue
         const sub = name === packageName ? '.' : `./${name.slice(packageName.length + 1)}`
         if (manifest.exports[sub] === undefined) {
           problems.push(`行 ${row.id} 的模块 ${name} 没有对应 exports["${sub}"]`)
@@ -567,8 +575,11 @@ function publishabilityProblems(manifest, outDir) {
   for (const required of ['README.md', 'cordis.patch.yml', 'bridge/sidecar/**', 'host-static/dist/**']) {
     if (!manifest.files.includes(required)) problems.push(`files 白名单缺少 ${required}`)
   }
-  if (manifest.dependencies !== undefined || manifest.peerDependencies !== undefined) {
-    problems.push('分发包必须零依赖:本地产物的 @deepseek-ai/* 裸 import 由 DSH 运行时解析层供给')
+  if (manifest.dependencies?.[USER_PROFILE.name] !== USER_PROFILE.version
+      || Object.keys(manifest.dependencies).length !== 1
+      || manifest.bundleDependencies?.length !== 1 || !manifest.bundleDependencies.includes(USER_PROFILE.name)
+      || manifest.peerDependencies !== undefined) {
+    problems.push('分发包只允许声明随包交付的 AI 用户画像依赖，DSH 提供其余运行时模块')
   }
   return problems
 }
@@ -597,6 +608,11 @@ async function main() {
   const options = parseArgs(process.argv.slice(2))
   const version = options.version ?? JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8')).version
   const rustSidecar = resolveRustSidecar(options.sidecarRust)
+  const profileManifestPath = require.resolve(`${USER_PROFILE.name}/package.json`)
+  const profileManifest = JSON.parse(await readFile(profileManifestPath, 'utf8'))
+  if (profileManifest.name !== USER_PROFILE.name || profileManifest.version !== USER_PROFILE.version) {
+    throw new Error(`构建需要 ${USER_PROFILE.name}@${USER_PROFILE.version}，请检查锁定的画像发布包`)
+  }
 
   // ── 前置校验:缺一项就 fail loud,不产出半套 ──
   const problems = []
@@ -697,7 +713,7 @@ async function main() {
   console.log('[bundle] 组装计划:')
   console.log(`  产物      ${options.out}`)
   console.log(`  包名      ${options.name}@${version}`)
-  console.log(`  插件行    ${PLUGINS.length} 个(纯 insert,不动上游行)`)
+  console.log(`  插件行    ${PLUGINS.length} 个 StarHub 行 + AI 用户画像 ${USER_PROFILE.version}`)
   console.log(`  客户端     ./client → ${CLIENT_PLUGIN}/lib/client.js`)
   console.log(`  工作台    ${options.windowDist} → host-static/dist(不含 sourcemap)`)
   console.log(`  sidecar   ${basename(rustSidecar)} + ${basename(options.sidecarGo)} → bridge/sidecar/`)
@@ -747,6 +763,7 @@ async function main() {
 
   // 客户端注册 id 改写必须在 assertBundle 之前完成(自检会校验它)。
   await rewriteClientRegistrationId(options.out, options.name)
+  await cp(dirname(profileManifestPath), join(options.out, 'node_modules', USER_PROFILE.name), { recursive: true })
 
   // 工作台 dist:sourcemap 是开发产物(单次构建里占 ~七成体积),分发包不带。
   await cp(options.windowDist, join(options.out, 'host-static', 'dist'), {
@@ -915,6 +932,7 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
 
 export {
   PLUGINS,
+  USER_PROFILE,
   CLIENT_PLUGIN,
   ICON_SVG,
   DSH_ENGINE_RANGE,

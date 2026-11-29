@@ -153,7 +153,9 @@ jobs:
             'package/bridge/sidecar/starhub-sidecar-rust.exe',
             'package/bridge/sidecar/starhub-sidecar.exe',
             'package/host-static/dist/index.html',
-            'package/client-nav/lib/client.js'
+            'package/client-nav/lib/client.js',
+            'package/node_modules/@starhub/dsh-user-profile/dist/host.js',
+            'package/node_modules/@starhub/dsh-user-profile/dist/client.js'
           )
           foreach ($needle in $required) {
             if (-not ($entries -match [regex]::Escape($needle))) { throw "tarball 缺少 $needle" }
@@ -164,7 +166,7 @@ jobs:
 
       - name: 'Smoke: plugin tarball install + host boot'
         # 复刻插件页的安装动作(pnpm add <tarball> + 选入 dsh.profile.bundles),
-        # 再起宿主验五条断言(包内 dist / 包内 sidecar / 错误通路 / SSE / 客户端半边)。
+        # 再起宿主验证包内工作台、sidecar、画像设置和客户端模块。
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -282,6 +284,10 @@ jobs:
           asset="$PWD/starhub-dsh-plugin-$version-$ASSET_PLATFORM.tgz"
           test -s "$asset"
           node scripts/smoke-plugin-bundle.mjs --spec "$asset" --timeout 180000
+          if [[ "$ASSET_PLATFORM" == 'linux-x64' ]]; then
+            standalone_spec=$(node -p 'require("./package.json").devDependencies["@starhub/dsh-user-profile"]')
+            node scripts/smoke-plugin-bundle.mjs --spec "$asset" --standalone-spec "$standalone_spec" --timeout 180000
+          fi
       - name: Upload plugin tarball
         uses: actions/upload-artifact@v4
         with:
