@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.152.0-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.152.1-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,8 +59,8 @@
 
 ## 当前版本
 
-### v0.152.0 (2026-11-30)
-- 🔧 内置 AI 用户画像升级到 0.3.0：SSH 服务器摘要新增按主题记录的目录、脚本、服务、端口、配置与日志清单，并在模型指令和写入校验两层排除业务数据与业务逻辑（订单、价格、金额、结算、客户资料、SQL 业务公式等）。旧版仅 `facts` 的摘要文件仍可读取。
+### v0.152.1 (2026-11-30)
+- 🐛 内置 AI 用户画像升级到 0.3.1：服务器摘要的业务数据过滤只命中金额、结算、客户资料等数据/规则词，商城、订单、商品等业务域词不再整条丢弃；目录与脚本用途仍可入库。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 
