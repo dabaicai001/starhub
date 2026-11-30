@@ -12,8 +12,8 @@ importers:
         specifier: 0.2.2-rc.3
         version: 0.2.2-rc.3(c76f2d1717572c8b1296565108c63ca2)
       '@starhub/dsh-user-profile':
-        specifier: https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.3.2/starhub-dsh-user-profile-0.3.2-linux.tgz
-        version: https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.3.2/starhub-dsh-user-profile-0.3.2-linux.tgz
+        specifier: https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.4.0/starhub-dsh-user-profile-0.4.0-linux.tgz
+        version: https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.4.0/starhub-dsh-user-profile-0.4.0-linux.tgz
       '@testing-library/dom':
         specifier: ^10.4.2
         version: 10.4.2
@@ -4584,9 +4584,9 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
-  '@starhub/dsh-user-profile@https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.3.2/starhub-dsh-user-profile-0.3.2-linux.tgz':
-    resolution: {tarball: https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.3.2/starhub-dsh-user-profile-0.3.2-linux.tgz}
-    version: 0.3.2
+  '@starhub/dsh-user-profile@https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.4.0/starhub-dsh-user-profile-0.4.0-linux.tgz':
+    resolution: {tarball: https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.4.0/starhub-dsh-user-profile-0.4.0-linux.tgz}
+    version: 0.4.0
     engines: {dsh: '>=0.2.2-rc.3'}
 
   '@swc/helpers@0.5.24':
@@ -11330,7 +11330,7 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@starhub/dsh-user-profile@https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.3.2/starhub-dsh-user-profile-0.3.2-linux.tgz': {}
+  '@starhub/dsh-user-profile@https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.4.0/starhub-dsh-user-profile-0.4.0-linux.tgz': {}
 
   '@swc/helpers@0.5.24': {}
 

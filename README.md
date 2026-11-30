@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.152.2-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.152.3-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,8 +59,8 @@
 
 ## 当前版本
 
-### v0.152.2 (2026-11-30)
-- 🔧 内置 AI 用户画像升级到 0.3.2：服务器摘要的业务数据规范改由生成指令保证，不再在写入时做业务关键词过滤；凭据过滤保留。
+### v0.152.3 (2026-11-30)
+- 🔧 内置 AI 用户画像升级到 0.4.0：开启「从对话中自动学习」且画像为空时，首个对话回合结束后会用首轮用户消息在后台初始化一份基础画像（表达语言与习惯、领域与技术栈、协作方式），条目直接生效、下一轮即可注入；画像已有条目时不再初始化，仍排除引用、代码、附件与凭据候选。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 
