@@ -12,7 +12,7 @@ import { createStarHubAssets, createToolSelectionBridge, type RustAsset } from '
 import { assetToolBadge, renderAssetReference, createStarHubAssetSource } from '../src/client/asset-source.ts'
 import type { SettingsUpdateWriter } from '../src/client/tool-context.ts'
 import { createSettingsWriter, lastBinding, type MutateSpy } from './settings-writer.ts'
-import { restoreHostBridge, stubHostBridge } from './host-bridge.ts'
+import { restoreHostBridge, stubHostBridge, hostBridgeCalls } from './host-bridge.ts'
 
 /** 构造一个最小资产(只带匹配所需的字段)。 */
 function rustAsset(id: string, name: string, config: Record<string, unknown> = {}): RustAsset {
@@ -44,10 +44,14 @@ function pickOf(candidate: { name: string; description?: string }): InputTrigger
   }
 }
 
-function makeHarness(assets: ReturnType<typeof createStarHubAssets>, mutate: MutateSpy = createSettingsWriter().mutate) {
+function makeHarness(
+  assets: ReturnType<typeof createStarHubAssets>,
+  mutate: MutateSpy = createSettingsWriter().mutate,
+  resolveTerminal?: (asset: { id: string; type: string }, sessionId: string) => string | undefined,
+) {
   const writer: SettingsUpdateWriter = { update: vi.fn(() => Promise.resolve({})), mutate }
   const selection = createToolSelectionBridge()
-  const source = createStarHubAssetSource({ writer, assets, selection })
+  const source = createStarHubAssetSource({ writer, assets, selection, ...(resolveTerminal === undefined ? {} : { resolveTerminal }) })
   return { writer, selection, source }
 }
 
@@ -245,6 +249,66 @@ describe('createStarHubAssetSource', () => {
     expect(bindingOf(mutate)).toMatchObject({
       subcategory: 'database', assetId: 'r1', assetName: 'redis-1', routePrefix: '/db/redis', assetType: 'db', dbType: 'redis',
     })
+  })
+
+  it('onPick also binds the live SSH terminal when the resolver finds one', async () => {
+    stubHostBridge(cmd => (cmd === 'bind_asset_context' ? { ok: true } : {}))
+    try {
+      const assets = createStarHubAssets()
+      assets.source.set({
+        assets: [rustAsset('a1', 'web-1', { username: 'deploy', host: '10.0.0.5' })],
+        loading: false, error: null, preview: false,
+      })
+      const mutate = createSettingsWriter().mutate
+      const resolved: Array<[string, string]> = []
+      const { source } = makeHarness(assets, mutate, (asset, sessionId) => {
+        resolved.push([asset.id, sessionId])
+        return 'a1__abcd12'
+      })
+      const [candidate] = await source.candidates(proj(), req(''))
+      source.onPick(pickOf(candidate!))
+      // 终端绑定走宿主确认后才写 settings(pinTarget 只在 bind 成功后落库)。
+      await vi.waitFor(() => {
+        expect(bindingOf(mutate)).toMatchObject({
+          subcategory: 'terminal', assetId: 'a1', assetName: 'web-1',
+          terminalReferenced: true, terminalSessionId: 'a1__abcd12', pinTarget: true,
+        })
+      })
+      expect(resolved).toEqual([['a1', 's1']])
+      expect(hostBridgeCalls().find(call => call.cmd === 'bind_asset_context')?.args)
+        .toEqual({ assetId: 'a1', sessionId: 's1', terminalSessionId: 'a1__abcd12' })
+    } finally {
+      restoreHostBridge()
+    }
+  })
+
+  it('onPick drops the terminal part when the asset has no connected terminal', async () => {
+    const assets = createStarHubAssets()
+    assets.source.set({
+      assets: [rustAsset('a1', 'web-1', { username: 'deploy', host: '10.0.0.5' })],
+      loading: false, error: null, preview: false,
+    })
+    const mutate = createSettingsWriter().mutate
+    const { source } = makeHarness(assets, mutate, () => undefined)
+    const [candidate] = await source.candidates(proj(), req(''))
+    source.onPick(pickOf(candidate!))
+    expect(bindingOf(mutate)).not.toHaveProperty('pinTarget')
+    expect(bindingOf(mutate)).not.toHaveProperty('terminalSessionId')
+  })
+
+  it('onPick never asks for a terminal when the picked asset is not SSH', async () => {
+    const assets = createStarHubAssets()
+    assets.source.set({
+      assets: [{ ...rustAsset('r1', 'redis-1', { dbType: 'redis' }), type: 'db' }],
+      loading: false, error: null, preview: false,
+    })
+    const mutate = createSettingsWriter().mutate
+    const resolver = vi.fn(() => 'r1__zzzzzz')
+    const { source } = makeHarness(assets, mutate, resolver)
+    const [candidate] = await source.candidates(proj(), req(''))
+    source.onPick(pickOf(candidate!))
+    expect(resolver).not.toHaveBeenCalled()
+    expect(bindingOf(mutate)).not.toHaveProperty('pinTarget')
   })
 
   it('onPick falls back to plain text for a candidate this source did not produce', () => {

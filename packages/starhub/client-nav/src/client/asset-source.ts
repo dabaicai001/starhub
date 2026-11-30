@@ -29,6 +29,12 @@ export interface StarHubAssetSourceDeps {
   writer: SettingsUpdateWriter
   assets: StarHubAssets
   selection: ToolSelectionBridge
+  /**
+   * 解析该会话里这条资产当前已连接的终端会话 id(宿主工作台提供,只对
+   * SSH 资产调用)。`@` 是资产级入口,拿到真实连接时按「引用到对话」的
+   * 语义一并绑定终端;返回 undefined 时退回纯资产轻绑定。
+   */
+  resolveTerminal?: (asset: StarHubAsset, sessionId: string) => string | undefined
 }
 
 /**
@@ -146,9 +152,16 @@ export function createStarHubAssetSource(deps: StarHubAssetSourceDeps): InputTri
       // STARHUB_SUBCATEGORIES 的 matches 反查所属工具大类),不读取侧栏当前
       // 打开的工具——否则 @ 一个数据库资产却带着「终端」工具上下文,会误导
       // 模型去调 ssh_exec。附会话 id,host 侧 tool-context 只对触发绑定的会话注入。
+      //
+      // SSH 资产额外找本会话已连接的终端:@ 已经点明了服务器,再带上终端
+      // 会话 id 后,工具路由和画像的 SSH 摘要联动都能定位到真实连接;没有
+      // 已连接终端时保持原样(资产级轻绑定,不因 @ 强制连接或报错)。
       const subcategory = STARHUB_SUBCATEGORIES.find(s => s.matches(asset as StarHubAsset))?.key ?? ''
       const routePrefix = routePrefixForAsset(asset as StarHubAsset) ?? ''
-      void bindAssetContext(deps.writer, { subcategory, routePrefix }, asset, session.sessionId)
+      const terminalSessionId = asset.type === 'ssh'
+        ? deps.resolveTerminal?.(asset as StarHubAsset, session.sessionId)
+        : undefined
+      void bindAssetContext(deps.writer, { subcategory, routePrefix }, asset, session.sessionId, terminalSessionId)
       const sub = assetSubtitle(asset)
       // Docker 资产管理标签也带 ⚠ 标注(候选行与输入框里的引用都醒目)。
       const dockerMark = asset.type === 'docker' ? ` ${DOCKER_REFERENCE_TAG}` : ''

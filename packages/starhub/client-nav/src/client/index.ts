@@ -232,15 +232,28 @@ export function apply(ctx: Context): void {
     },
     dispose: () => { terminalFrames.delete(frame) },
   })
+  /**
+   * 本会话里该资产最近激活的终端页。`@` 资产与工具面板「引用」共用同一
+   * 查找:优先本会话的页,其次该资产未记录会话的页。
+   */
+  const terminalFrameFor = (assetId: string, sessionId: string): HTMLIFrameElement | undefined => {
+    const target = Array.from(terminalFrames.entries()).reverse().find(([, tab]) =>
+      tab.assetId === assetId && (tab.sessionId === undefined || tab.sessionId === sessionId))
+    return target?.[0]
+  }
+  /** 该终端页当前已连接的 SSH 会话 id;未连接返回 undefined。 */
+  const connectedTerminalFor = (assetId: string, sessionId: string): string | undefined => {
+    const frame = terminalFrameFor(assetId, sessionId)
+    return frame === undefined ? undefined : connectedTerminalInFrame(frame, assetId)
+  }
   const referenceFromTools = (asset: RustAsset): void | Promise<void> => {
     const sessionId = getCurrentSession()
     const messages = interactionMessages()
     if (sessionId === undefined || sessions.binding(sessionId) === undefined) throw new Error(messages.noReferenceConversation)
     if (asset.type === 'ssh') {
-      const target = Array.from(terminalFrames.entries()).reverse().find(([, tab]) =>
-        tab.assetId === asset.id && (tab.sessionId === undefined || tab.sessionId === sessionId))
-      if (target !== undefined) {
-        const terminal = connectedTerminalInFrame(target[0], asset.id)
+      const frame = terminalFrameFor(asset.id, sessionId)
+      if (frame !== undefined) {
+        const terminal = connectedTerminalInFrame(frame, asset.id)
         if (terminal === undefined) throw new Error(messages.referenceConnectedTerminal)
         return insertAssetReference(asset, sessionId, terminal)
       }
@@ -410,9 +423,17 @@ export function apply(ctx: Context): void {
     inject: liveInject,
   }, StarHubLivePanel))
   // 契约 §6.1:`@` 资产 source(ui-input-trigger 流水线);pick 轻绑定上下文,
-  // 不切窗口。ctx.effect 保证 HMR 卸载时反注册 source。
+  // 不切窗口。SSH 资产若在本会话已有已连接的终端,pick 会把终端会话 id 一并
+  // 绑定(等价「引用到对话」),供工具路由和画像的 SSH 摘要联动使用。
   ctx.effect(
-    () => inputTriggers.registerSource(createStarHubAssetSource({ writer: settingsWriter, assets, selection })),
+    () => inputTriggers.registerSource(createStarHubAssetSource({
+      writer: settingsWriter,
+      assets,
+      selection,
+      resolveTerminal: (asset, sessionId) => asset.type === 'ssh'
+        ? connectedTerminalFor(asset.id, sessionId)
+        : undefined,
+    })),
     'starhub: @ asset source',
   )
   // 契约 §6.2-6.3:监听 Tauri 宿主事件(open-asset / ask-ai);订阅经
