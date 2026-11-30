@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.150.2-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.151.0-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,8 +59,9 @@
 
 ## 当前版本
 
-### v0.150.2 (2026-11-29)
-- 🔧 内置 AI 用户画像升级到 0.1.4。设置页采用主题化开关、维度筛选、统一空状态和内联编辑器，适配 DSH 的浅色和深色主题。
+### v0.151.0 (2026-11-30)
+- ✨ `@` 选择 SSH 资产时，如果当前会话已有该资产已连接的终端，自动按「引用到对话」绑定终端会话；AI 的 SSH 工具路由和画像的 SSH 服务器摘要联动都能定位到真实连接。没有已连接终端时仍只做资产级轻绑定。
+- 🔧 内置 AI 用户画像升级到 0.2.0：回合结束后会把用户原话和 AI 本轮使用 SSH 服务器后的结论一起归纳；与已保存摘要同义或包含时不重复写入。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 

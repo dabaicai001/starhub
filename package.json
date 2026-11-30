@@ -1,6 +1,6 @@
 {
   "name": "starhub",
-  "version": "0.150.2",
+  "version": "0.151.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -35,7 +35,7 @@
   },
   "devDependencies": {
     "@deepseek-ai/dsh": "0.2.2-rc.3",
-    "@starhub/dsh-user-profile": "https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.1.4/starhub-dsh-user-profile-0.1.4-linux.tgz",
+    "@starhub/dsh-user-profile": "https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.2.0/starhub-dsh-user-profile-0.2.0-linux.tgz",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@vitejs/plugin-react": "^6.3.0",
