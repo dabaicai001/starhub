@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.152.4-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.152.5-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,8 +59,8 @@
 
 ## 当前版本
 
-### v0.152.4 (2026-11-30)
-- 🐛 内置 AI 用户画像升级到 0.4.1：SSH 摘要保留用户消息和 AI 结论里的路径与文件名（含反引号内容），长回复同时取开头证据和结尾结论；引用记录的终端会话 id 失效时自动回退到该资产的其他在线连接，摘要不再静默失效。
+### v0.152.5 (2026-12-01)
+- 🔧 内置 AI 用户画像升级到 0.5.0：设置页新增「从历史对话初始化」，读取本 Profile 的历史会话总结稳定特征并写入画像（已有条目与锁定条目不被覆盖），带「读取历史会话 → 总结用户特征」两阶段进度条、可随时取消；模型不可用或调用失败会明确提示，不再静默显示为新增 0 条。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 
