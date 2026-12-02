@@ -293,9 +293,10 @@ async function main() {
     // ── 9. UI 面 B 组(交互会话):ui.ssh_* / ui.sftp_*(connId 面) ──
     console.log('\n[9] UI 面 B 组交互会话(ui.ssh_* / ui.sftp_*)')
     const methodSurface = await transport.request('starhub/capabilities', {})
-    check('方法面覆盖 B 组(总数 205)',
-      Array.isArray(methodSurface?.methods) && methodSurface.methods.length === 205
-      && methodSurface.methods.includes('ui.ssh_connect') && methodSurface.methods.includes('ui.sftp_start_upload'),
+    check('方法面覆盖 B 组(总数 207)',
+      Array.isArray(methodSurface?.methods) && methodSurface.methods.length === 207
+      && methodSurface.methods.includes('ui.ssh_connect') && methodSurface.methods.includes('ui.sftp_start_upload')
+      && methodSurface.methods.includes('starhub/session.binding'),
       `${String(methodSurface?.methods?.length)} 个方法`)
 
     const sessions = await ui.request('ssh_get_sessions')

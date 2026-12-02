@@ -289,7 +289,7 @@ fn string_and_number_ids_are_echoed_verbatim() {
     assert_eq!(value["id"], "abc-123");
 }
 
-// ---------- SSH / SFTP 方法面(M1 第 4 步) ----------
+// ---------- SSH / SFTP 方法面(第 4 步) ----------
 
 #[test]
 fn capabilities_lists_the_ssh_sftp_method_surface() {
@@ -430,7 +430,7 @@ fn bind_asset_context_rejects_unknown_assets_and_missing_params() {
     assert_eq!(value["error"]["message"], "资产不存在: ghost");
 }
 
-// ---------- DB / Redis / ES / Docker 方法面(M1 第 5 步) ----------
+// ---------- DB / Redis / ES / Docker 方法面(第 5 步) ----------
 
 /// 资产库:mysql / redis / es / docker 各一条(假 Go sidecar 提供连接与结果)。
 const DB_ASSETS: &str = r#"{
@@ -584,7 +584,7 @@ fn capabilities_lists_the_android_method_surface() {
         "starhub/open.asset",
         "starhub/focus.tool",
         "starhub/live.snapshot",
-        // UI 面(M2):工作台命令 `ui.<tauriCommand>`,经 bridge 的 invoke 端点
+        // UI 面(M2):工作台命令 `ui.<宿主Command>`,经 bridge 的 invoke 端点
         "ui.get_assets",
         "ui.create_asset",
         "ui.update_asset",
@@ -665,6 +665,8 @@ fn capabilities_lists_the_android_method_surface() {
         "ui.live_status",
         "ui.live_close",
         "ui.live_list",
+        // 数据访问闸门:会话 → 资产绑定查询(只读)
+        "starhub/session.binding",
     ] {
         assert!(
             methods.contains(&expected),
@@ -685,12 +687,14 @@ fn capabilities_lists_the_android_method_surface() {
     // + 2 UI 面 C 组 delete_rows 转发(mysql/clickhouse 行删除)= 204
     // + 3 UI 面 C 组 ES 文档 CRUD 转发(get/index/delete document)= 207
     // - 1 UI 面(`ui.db_es_count`,前端无消费方,随本次死代码清理移除)= 206
-    // M4 定稿:AI 浏览器整体删除(16 个 browser_* 工具 + 4 个 ui.browser_* 设置),
+    // 当前:AI 浏览器整体删除(16 个 browser_* 工具 + 4 个 ui.browser_* 设置),
     // 上游 dsh 原生提供 browser-use。
     // - 1 UI 面(`ui.ssh_bastion_response`,AI 连接模型改复用用户终端会话,
     // 选机器卡机制整体退役,v0.140.0)= 205
     // + 1 UI 面(`ui.bind_asset_context`,引用已连接的 SSH 终端,v0.144.0)= 206
-    assert_eq!(methods.len(), 206, "方法面总数: {methods:?}");
+    // + 1 桥命令(`starhub/session.binding`,数据访问闸门的只读绑定查询,
+    // v0.153.0)= 207
+    assert_eq!(methods.len(), 207, "方法面总数: {methods:?}");
 }
 
 /// Android 方法面 roundtrip(不触设备的分支):未授权写操作硬错误;
@@ -767,7 +771,7 @@ fn android_methods_roundtrip_through_the_real_binary() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// ---------- 桥命令面(M1 第 7 步:契约 §2.2) ----------
+// ---------- 桥命令面(第 7 步:契约 §2.2) ----------
 
 /// 读接下来的 N 行(通知 + 响应都可能占行)。
 fn read_lines(sidecar: &mut Sidecar, count: usize) -> Vec<String> {
@@ -965,7 +969,7 @@ fn a_pending_request_does_not_block_the_next_one() {
     );
 }
 
-// ---------- UI 面(M2):工作台命令 ui.<tauriCommand> ----------
+// ---------- UI 面(M2):工作台命令 ui.<宿主Command> ----------
 
 /// UI 面资产 CRUD 的真二进制 roundtrip:建 → 列 → 改 → 删,并断言 snake_case
 /// 线形状(工作台 `RustAsset`)与敏感字段不回流。
@@ -990,11 +994,11 @@ fn ui_asset_crud_roundtrips_through_the_real_binary() {
     let items = value["result"].as_array().expect("array");
     assert_eq!(items.len(), 1);
     assert_eq!(items[0]["name"], "验收机");
-    // 清单合并密钥(Tauri 版 get_assets 同语义):工作台从 asset.config 取密码建连,
+    // 清单合并密钥(既有契约 get_assets 同语义):工作台从 asset.config 取密码建连,
     // 不合并就等于发空密码 → 服务端 [AUTH_FAILED] Authentication rejected。
     assert_eq!(
         items[0]["config"]["password"], "s3cret",
-        "清单必须带密钥(Tauri 版 hydrate 语义)"
+        "清单必须带密钥(与既有契约一致)"
     );
 
     let updated = sidecar.roundtrip(r#"{"jsonrpc":"2.0","id":"u-3","method":"ui.update_asset","params":{"id":"a1","type":"ssh","name":"新名","config":{"host":"10.0.0.2"}}}"#);
@@ -1109,7 +1113,7 @@ fn ui_create_asset_accepts_the_workbench_wrapped_payload() {
 }
 
 /// UI 面 B 组(交互会话)真二进制 roundtrip:会话不存在 / 无写通道 / 无待应答
-/// 三条不触网路径,错误码与文案与 Tauri command 逐字一致。
+/// 三条不触网路径,错误码与文案与 工作台命令 逐字一致。
 #[test]
 fn ui_ssh_methods_roundtrip_through_the_real_binary() {
     let mut sidecar = Sidecar::spawn();
@@ -1121,7 +1125,7 @@ fn ui_ssh_methods_roundtrip_through_the_real_binary() {
     assert!(value["error"].is_null(), "{response}");
     assert_eq!(value["result"], serde_json::json!([]));
 
-    // 会话不存在:SFTP 浏览面硬错误(文案与 Tauri 版一致)
+    // 会话不存在:SFTP 浏览面硬错误(文案与 既有契约一致)
     for (id, method) in [
         ("b-2", "ui.sftp_list"),
         ("b-3", "ui.sftp_stat"),
@@ -1148,7 +1152,7 @@ fn ui_ssh_methods_roundtrip_through_the_real_binary() {
     let value: serde_json::Value = serde_json::from_str(&response).expect("response parses");
     assert_eq!(value["error"]["message"], "Session not found", "{response}");
 
-    // 无写通道时写操作静默成功(由 ssh:close 事件告知前端,与 Tauri 版一致)
+    // 无写通道时写操作静默成功(由 ssh:close 事件告知前端,与 既有契约一致)
     let response = sidecar
         .roundtrip(r#"{"jsonrpc":"2.0","id":"b-10","method":"ui.ssh_write","params":{"id":"ghost","data":"ls\n"}}"#);
     let value: serde_json::Value = serde_json::from_str(&response).expect("response parses");
@@ -1340,7 +1344,7 @@ fn ui_db_methods_roundtrip_through_the_real_binary() {
         );
     }
 
-    // broker kind 白名单:文案与 Tauri 版逐字一致
+    // broker kind 白名单:文案与 既有契约逐字一致
     let response = sidecar.roundtrip(
         r#"{"jsonrpc":"2.0","id":"c-8","method":"ui.broker_test","params":{"kind":"rabbit","params":{}}}"#,
     );
@@ -1442,7 +1446,7 @@ fn ui_settings_methods_roundtrip_through_the_real_binary() {
     let value: serde_json::Value = serde_json::from_str(&response).expect("response parses");
     assert_eq!(value["result"].as_array().map(Vec::len), Some(1));
 
-    // 不存在的规则:硬错误,文案与 Tauri 版一致
+    // 不存在的规则:硬错误,文案与 既有契约一致
     let response = roundtrip(
         &mut child,
         r#"{"jsonrpc":"2.0","id":"d-6","method":"ui.alert_delete","params":{"id":"ghost"}}"#,
@@ -1462,7 +1466,7 @@ fn ui_settings_methods_roundtrip_through_the_real_binary() {
         .expect("message")
         .contains("缺少 input"));
 
-    // webhook 测试:M4 实做(reqwest 外发)。这里不断言网络结果(CI 无外网),
+    // webhook 测试:实做(reqwest 外发)。这里不断言网络结果(CI 无外网),
     // 只钉住「url 缺失 → -32602」与「非 http(s) → 请求前拒绝」两条不摸网络的
     // 契约;真实外发由人工在设置页点一次验证。
     let response = roundtrip(
@@ -1584,7 +1588,7 @@ fn ui_devices_methods_roundtrip_through_the_real_binary() {
     assert!(value["error"].is_null(), "{response}");
     assert_eq!(value["result"]["adbPath"], serde_json::Value::Null);
     assert_eq!(value["result"]["resolvedAdb"], serde_json::Value::Null);
-    // 写一个不存在的 adb 路径:文案与 Tauri 版一致
+    // 写一个不存在的 adb 路径:文案与 既有契约一致
     let response = roundtrip(
         &mut child,
         r#"{"jsonrpc":"2.0","id":"e-12","method":"ui.android_ui_set_adb_path","params":{"path":"/nope/adb"}}"#,
@@ -1749,7 +1753,7 @@ fn ui_host_methods_roundtrip_through_the_real_binary() {
     );
     assert_eq!(value["result"]["exitCode"], 0);
     assert_eq!(value["result"]["truncated"], false);
-    // 空命令:硬错误(文案与 Tauri 版一致)
+    // 空命令:硬错误(文案与 既有契约一致)
     let response = roundtrip(
         &mut child,
         r#"{"jsonrpc":"2.0","id":"h-14","method":"ui.local_shell_exec","params":{"command":"  "}}"#,
@@ -1793,7 +1797,7 @@ fn ui_host_methods_roundtrip_through_the_real_binary() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// M3 直播帧出口的端到端验收:真二进制 + 真 WS 客户端。
+/// 直播帧出口的端到端验收:真二进制 + 真 WS 客户端。
 ///
 /// 走完整条链:`ui.android_ui_open_live` 开通道 → sidecar 的 WS server 发令牌 →
 /// 客户端带令牌握手 → 收到 meta → 未接管时输入被拒 → 接管后输入下发 → 断开后

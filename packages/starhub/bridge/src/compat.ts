@@ -1,14 +1,13 @@
 /**
- * StarHub bridge compatibility layer (去 Tauri 化 M1;StarHub-local package).
+ * StarHub bridge compatibility layer (StarHub-local package).
  *
- * The nine StarHub plugins speak one host protocol over the `sdk-transport`
+ * The StarHub plugins speak one host protocol over the `sdk-transport`
  * service: JSON-RPC methods `starhub/tool.execute` / `starhub/bind.asset` /
- * `starhub/open.asset` / `starhub/focus.tool` / `starhub/live.snapshot`. This
- * module implements that protocol against the Rust sidecar, so the plugins'
- * TypeScript surface stays byte-identical to what the retired Tauri host
- * answered.
+ * `starhub/open.asset` / `starhub/focus.tool` / `starhub/live.snapshot` /
+ * `starhub/session.binding`. This module implements that protocol against the
+ * Rust sidecar, so the plugins' TypeScript surface stays stable.
  *
- * Method mapping (M1 command inventory, docs/去Tauri化-M1-命令映射清单.md):
+ * Method mapping:
  *
  * | bridge method | sidecar method | result |
  * |---|---|---|
@@ -17,10 +16,11 @@
  * | `starhub/open.asset {assetId,tool?,sessionId}` | `starhub/open.asset` | `{ok,action}` |
  * | `starhub/focus.tool {assetId,tool,sessionId}` | `starhub/focus.tool` | `{ok,action}` |
  * | `starhub/live.snapshot` | `starhub/live.snapshot` | snapshot object |
+ * | `starhub/session.binding {sessionId}` | `starhub/session.binding` | `{binding}` (data-access guard) |
  *
  * The sidecar reports tool results as `{ text }` (one shape for every domain);
- * the legacy host returned a bare string, so the text is unwrapped here — the
- * string is the model-facing contract and must not drift.
+ * the text is unwrapped here — the string is the model-facing contract and
+ * must not drift.
  *
  * @module @deepseek-ai/dsh-starhub-bridge/compat
  */
@@ -37,16 +37,17 @@ export const OPEN_ASSET_METHOD = 'starhub/open.asset'
 export const FOCUS_TOOL_METHOD = 'starhub/focus.tool'
 /** Bridge method pulling the live snapshot for pre-step context (契约 §2.2). */
 export const LIVE_SNAPSHOT_METHOD = 'starhub/live.snapshot'
+/** Bridge method reading one session's asset binding (data-access guard, 2026-12-02). */
+export const SESSION_BINDING_METHOD = 'starhub/session.binding'
 /** Bridge method the approval answerer used; dsh's own approval UI replaces it. */
 export const APPROVAL_REQUEST_METHOD = 'starhub/approval.request'
 
 /**
- * Service name the nine StarHub plugins read for the host bridge.
+ * Service name the StarHub plugins read for the host bridge.
  *
- * It is the private name the retired `sdk-jsonrpc-server` patch provided in
- * the Tauri composition; the bridge provides the same name in the standalone
- * composition so no plugin changes. Only one of the two may be loaded —
- * providing it twice fails loud at plugin load (duplicate service).
+ * The bridge provides it in the standalone composition; `sdk-jsonrpc-server`
+ * provides the same name in embedded compositions. Only one of the two may be
+ * loaded — providing it twice fails loud at plugin load (duplicate service).
  */
 export const BRIDGE_TRANSPORT_SERVICE = 'sdk-transport'
 
@@ -96,6 +97,7 @@ const LINKAGE_METHODS: ReadonlyMap<string, string> = new Map([
   [OPEN_ASSET_METHOD, OPEN_ASSET_METHOD],
   [FOCUS_TOOL_METHOD, FOCUS_TOOL_METHOD],
   [LIVE_SNAPSHOT_METHOD, LIVE_SNAPSHOT_METHOD],
+  [SESSION_BINDING_METHOD, SESSION_BINDING_METHOD],
 ])
 
 /**

@@ -3,7 +3,7 @@
  * StarHub 纯插件化(DSH bundle 形态)组装脚本。
  *
  * 目标产物是一个**自包含的 DSH 组合包**:在 dsh 插件页「添加插件」里粘贴它的
- * tarball 地址或文件路径即可安装。脚本将九个 StarHub 内置插件、AI 用户画像、
+ * tarball 地址或文件路径即可安装。脚本将十个 StarHub 内置插件、AI 用户画像、
  * 工作台 dist 和两个 sidecar 二进制装入组合包，并生成 package.json 和 cordis.patch.yml。
  *
  * 形态约束(见 docs/纯插件化-适配清单.md):
@@ -38,7 +38,7 @@ const workbenchApp = join(repoRoot, 'apps', 'starhub-workbench')
 const require = createRequire(import.meta.url)
 
 /**
- * 组装进 bundle 的九个 StarHub 内置插件。
+ * 组装进 bundle 的十个 StarHub 内置插件。
  *
  * `row` 是 patch 行的 id(与 `profiles/starhub-desktop/cordis.patch.yml` 一致,
  * 用户覆盖与插件页开关都按 id 认,不许改名);`license` 承载每行的展示文案。
@@ -94,6 +94,15 @@ const PLUGINS = [
       en: 'Routes approval requests through the StarHub risk gate.',
     },
     config: { answerer: false, ownsPermissionSettings: false },
+  },
+  {
+    short: 'data-access-guard', row: 'starhub-data-access-guard',
+    entry: 'lib/types/index.js', title: { zh: 'StarHub 数据访问闸门', en: 'StarHub data access guard' },
+    description: {
+      zh: 'AI 未经用户显式 @ 引用终端/数据库资产时,拒绝其访问数据(默认硬拒绝,可改为审批)。',
+      en: 'Denies AI access to terminal/database data unless the user explicitly @-referenced the asset (hard deny by default, approval optional).',
+    },
+    config: { enabled: true, mode: 'deny' },
   },
   {
     short: 'session-registry', row: 'starhub-session-registry',

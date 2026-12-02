@@ -18,6 +18,7 @@ import {
   LIVE_SNAPSHOT_METHOD,
   NotificationDispatcher,
   OPEN_ASSET_METHOD,
+  SESSION_BINDING_METHOD,
   TOOL_EXECUTE_METHOD,
   toolResultText,
 } from '../src/compat.ts'
@@ -127,12 +128,13 @@ describe('bridge peer: starhub/tool.execute', () => {
 })
 
 describe('bridge peer: linkage methods', () => {
-  it('forwards bind.asset / open.asset / focus.tool / live.snapshot verbatim', async () => {
+  it('forwards bind.asset / open.asset / focus.tool / live.snapshot / session.binding verbatim', async () => {
     const sidecar = fakeSidecar({
       bind_asset_context: { ok: true, action: 'bound' },
       [OPEN_ASSET_METHOD]: { ok: true, action: 'opened' },
       [FOCUS_TOOL_METHOD]: { ok: true, action: 'focused' },
       [LIVE_SNAPSHOT_METHOD]: { sessions: [], transfers: [], recentExecs: [], taskTrails: [] },
+      [SESSION_BINDING_METHOD]: { binding: { assetId: 'a1', assetType: 'ssh' } },
     })
     const peer = createBridgePeer(sidecar.peer)
 
@@ -146,12 +148,16 @@ describe('bridge peer: linkage methods', () => {
       peer.request(FOCUS_TOOL_METHOD, { assetId: 'a1', tool: 'terminal', sessionId: 's1' }),
     ).resolves.toEqual({ ok: true, action: 'focused' })
     await expect(peer.request(LIVE_SNAPSHOT_METHOD, {})).resolves.toMatchObject({ sessions: [] })
+    // 数据访问闸门的只读查询:插件方法名与 sidecar 方法名一致(直通)。
+    await expect(peer.request(SESSION_BINDING_METHOD, { sessionId: 's1' }))
+      .resolves.toEqual({ binding: { assetId: 'a1', assetType: 'ssh' } })
 
     expect(sidecar.requests.map(entry => entry.method)).toEqual([
       'bind_asset_context',
       OPEN_ASSET_METHOD,
       FOCUS_TOOL_METHOD,
       LIVE_SNAPSHOT_METHOD,
+      SESSION_BINDING_METHOD,
     ])
   })
 

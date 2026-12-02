@@ -1,5 +1,5 @@
 /**
- * StarHub 宿主工具桥(去 Tauri 化 M1 起由 starhub-bridge 承接;StarHub 本地包,
+ * StarHub 宿主工具桥(由 starhub-bridge 承接;StarHub 本地包,
  * 不在上游)。把 StarHub 能力注册为 dsh 模型工具;工具体不在 dsh 进程内执行,
  * 而是经 JSON-RPC(方法 `starhub/tool.execute`,参数 `{ sessionId, name, args }`,
  * 结果为模型可读文本)桥回 StarHub 侧执行端点——新架构里是 starhub-bridge
@@ -21,10 +21,10 @@ import type { JsonRpcTransportPeer } from '@deepseek-ai/dsh-sdk-protocol'
 export const name = 'starhub-tools'
 export const inject = ['tools']
 
-/** 桥方法名;宿主侧实现见 src-tauri/src/harness/(mod.rs 路由 + tools.rs 全局工具)。 */
+/** 桥方法名;宿主侧实现见 starhub-bridge 的 `starhub/tool.execute` 兼容层。 */
 const BRIDGE_METHOD = 'starhub/tool.execute'
 
-/** UI 动作桥方法名(联动契约 §2.2 / M5);宿主侧实现见 src-tauri/src/harness/mod.rs。 */
+/** UI 动作桥方法名(联动契约 §2.2);宿主侧实现见 starhub-bridge。 */
 const OPEN_ASSET_METHOD = 'starhub/open.asset'
 const FOCUS_TOOL_METHOD = 'starhub/focus.tool'
 const BIND_ASSET_METHOD = 'starhub/bind.asset'
@@ -158,6 +158,35 @@ interface BridgedToolSpec {
 }
 
 /**
+ * 数据访问闸门的工具族前缀(与 `starhub-data-access-guard` 的 SSH_DATA_TOOLS /
+ * DB_DATA_TOOLS 对应)。
+ *
+ * 这里只为**模型可见的描述**加一句前置条件,真正的拒绝由
+ * `starhub-data-access-guard` 在 `tools/pre-execute` 上按 sidecar 的会话绑定
+ * 执行。两份清单若是漂移,最坏结果只是提示文案多/少一句,不会放开数据访问。
+ */
+const DATA_ACCESS_TOOL_PREFIXES: readonly string[] = ['ssh_', 'sftp_', 'db_', 'redis_', 'es_']
+
+/** 状态查询类工具不计入数据访问(只回报连接状态,不读终端/库里的数据)。 */
+const DATA_ACCESS_EXEMPT_TOOLS: ReadonlySet<string> = new Set(['ssh_session_status'])
+
+/** 数据工具描述统一前置的显式引用条件(2026-12-02 需求)。 */
+const DATA_ACCESS_NOTE = '[数据访问闸门] 只有用户在当前对话中显式 @ 引用了终端/数据库资产后才可调用;'
+  + '未引用时调用会被直接拒绝,请先请用户 @ 引用目标资产。'
+
+/**
+ * 给数据族工具的描述加上显式引用前置条件;非数据工具原样返回。
+ * @param toolName - 工具名。
+ * @param description - 原始模型可见描述。
+ * @returns 拼接前置条件后的描述。
+ */
+function withDataAccessNote(toolName: string, description: string): string {
+  if (DATA_ACCESS_EXEMPT_TOOLS.has(toolName)) return description
+  const isDataTool = DATA_ACCESS_TOOL_PREFIXES.some(prefix => toolName.startsWith(prefix))
+  return isDataTool ? `${DATA_ACCESS_NOTE}\n${description}` : description
+}
+
+/**
  * 注册一个桥接工具:schema 在本包声明,执行统一走 callHost。
  * @param ctx - registrant context carrying the tool registry.
  * @param transport - sdk-jsonrpc-server 暴露的 stdio transport。
@@ -166,7 +195,7 @@ interface BridgedToolSpec {
 function registerBridged(ctx: Context, getTransport: () => JsonRpcTransportPeer, spec: BridgedToolSpec): void {
   ctx.tools.register(defineTool({
     name: spec.toolName,
-    description: spec.description,
+    description: withDataAccessNote(spec.toolName, spec.description),
     // 参数集在运行时按注册名分发,defineTool 的静态推断对桥接工具无增量价值。
     parameters: spec.parameters as never,
     output: TEXT_OUTPUT,

@@ -118,6 +118,16 @@
       config:
         answerer: false
         ownsPermissionSettings: false
+    # 数据访问闸门(2026-12-02):AI 未经用户显式 @ 引用终端/数据库资产时,
+    # 不得调用 ssh_* / sftp_* / db_* / redis_* / es_* 数据工具。默认硬拒绝
+    # (deny),可在「设置 → 插件 → StarHub 数据访问闸门」改为 ask(弹审批卡)
+    # 或关闭。判定事实来自 sidecar 的会话→资产绑定(bind_asset_context),
+    # 与工具执行点解析目标资产同源。
+    - id: starhub-data-access-guard
+      name: '@deepseek-ai/dsh-starhub-data-access-guard'
+      config:
+        enabled: true
+        mode: deny
     - id: starhub-session-registry
       name: '@deepseek-ai/dsh-starhub-session-registry'
     - id: starhub-domain-events

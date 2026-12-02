@@ -51,7 +51,7 @@ pub fn capabilities(registry: &MethodRegistry) -> Result<Value, RpcError> {
 /// `starhub_list_capabilities` tool result: the model-facing capability text.
 ///
 /// The text is the StarHub × dsh contract (契约 §1) and lives in
-/// `starhub-contract`, shared with the retired Tauri host so it cannot drift.
+/// `starhub-contract`, shared with the retired 宿主 host so it cannot drift.
 /// The live method inventory is a separate bridge-only method
 /// (`starhub/capabilities`) consumed by `starhub_sidecar_status`.
 pub fn list_capabilities(_params: &Value) -> Result<Value, RpcError> {
@@ -113,7 +113,7 @@ macro_rules! register_async_all {
 /// (`starhub/open.asset`, `starhub/focus.tool`, `starhub/live.snapshot`), so
 /// the method inventory covers the whole protocol. `ui_state` carries the
 /// UI-plane settings stores (audit log, alert rules) behind the `ui.*` methods.
-/// `live_state` is the M3 live/takeover frame export (frame hub + WS server)
+/// `live_state` is the live/takeover frame export (frame hub + WS server)
 /// behind the `ui.live_*` methods and `starhub/live.endpoint`.
 #[allow(clippy::too_many_arguments)]
 pub fn registry_with_domains(
@@ -201,7 +201,34 @@ pub fn registry_with_domains(
             });
         }
 
-        // UI 面(M2):工作台命令 `ui.<tauriCommand>`。A 组资产 CRUD——
+        // 数据访问闸门的只读查询(2026-12-02):dsh 侧
+        // `starhub-data-access-guard` 在 tools/pre-execute 上据此判断本会话是否
+        // 显式 @ 引用过资产。绑定沿 subagent 父链解析,与域工具解析目标资产
+        // 用的是同一份 SessionBindings(单一事实源,不做第二份状态)。
+        {
+            let ssh = Arc::clone(&ssh);
+            registry.register("starhub/session.binding", move |params| {
+                let session_id = params
+                    .get("sessionId")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .ok_or_else(|| {
+                        RpcError::invalid_params("starhub/session.binding 缺少 sessionId")
+                    })?
+                    .to_string();
+                let binding = ssh.bindings().resolve(&session_id);
+                Ok(json!({
+                    "binding": binding.map(|binding| json!({
+                        "assetId": binding.asset_id,
+                        "assetType": binding.asset_type,
+                        "terminalSessionId": binding.terminal_session_id,
+                    })),
+                }))
+            });
+        }
+
+        // UI 面(M2):工作台命令 `ui.<宿主Command>`。A 组资产 CRUD——
         // 存储就是上面的 AssetStore,只是换成工作台的 snake_case 线形状。
         {
             let assets = Arc::clone(ssh.assets());
@@ -224,7 +251,7 @@ pub fn registry_with_domains(
         }
 
         // UI 面 B 组(交互会话):工作台持有 connId,命令形状与返回形状以
-        // Tauri command 为契约(`src-tauri/src/commands/{ssh,sftp}.rs`)。
+        // 工作台命令 为契约(既有契约)。
         register_async_all!(
             registry,
             runtime,
@@ -263,7 +290,7 @@ pub fn registry_with_domains(
             crate::methods::ui_ssh::ssh_open_web_window(params)
         });
 
-        // UI 面 C 组(数据面连接):Tauri 版本就是 `sidecar.call(rpc, params)` 的薄
+        // UI 面 C 组(数据面连接):既有契约本就是 `sidecar.call(rpc, params)` 的薄
         // 封装,搬进 sidecar 后少一次进程间往返;命令表即映射契约(零逐命令漂移)。
         for spec in crate::methods::ui_db::COMMANDS {
             let runtime = Arc::clone(&runtime);
@@ -273,7 +300,7 @@ pub fn registry_with_domains(
             });
         }
 
-        // UI 面 D 组第一批(设置页):审计 + 告警。Tauri 版是 SQLite 表,sidecar
+        // UI 面 D 组第一批(设置页):审计 + 告警。既有契约是 SQLite 表,sidecar
         // 换自有 JSON 存储;字段/缺省/排序/文案逐字保持(工作台接口是 snake_case)。
         {
             let ui = Arc::clone(&ui_state);
@@ -312,7 +339,7 @@ pub fn registry_with_domains(
         }
 
         // UI 面 D 组第二批(Android 设备设置):存储/管理器多已在 sidecar,这里
-        // 只补 ui.* 包装。`android_ui_open_live` 在 M3 真开通道。
+        // 只补 ui.* 包装。`android_ui_open_live` 在 真开通道。
         // 每条注册一个块:块作用域即闭包捕获的边界,变量名可重复。
         {
             let android = Arc::clone(&android);
@@ -388,7 +415,7 @@ pub fn registry_with_domains(
         });
 
         // UI 面 M3:直播/接管面板的通道管理。帧与输入走 WS(见 starhub-live),
-        // 这里只开关通道与发令牌。M3 定稿只有一个帧源(Android 真机):
+        // 这里只开关通道与发令牌。当前只有一个帧源(Android 真机):
         // `android_ui_open_live` 真开通道。
         {
             let live = Arc::clone(&live_state);
