@@ -20,9 +20,9 @@ export function listAndroidDevices(): Promise<AndroidDevice[]> {
 }
 
 /**
- * 打开设备直播通道并切到壳内直播面板(去 Tauri 化 M3)。
+ * 打开设备直播通道并切到壳内直播面板。
  *
- * 用户点按钮 = 审批表达(与 Tauri 版 `android_ui_open_live` 同口径)。返回后
+ * 用户点按钮 = 审批表达(与 `android_ui_open_live` 同口径)。返回后
  * 面板自行连帧通道;失败由调用方展示错误横幅。
  *
  * @param serial - 设备 serial。

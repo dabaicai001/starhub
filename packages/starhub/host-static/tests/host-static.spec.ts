@@ -1,5 +1,5 @@
 /**
- * host-static 的 dist 定位优先级(去 Tauri 化 M4 新增 Config 一档)。
+ * host-static 的 dist 定位优先级(新增 Config 一档)。
  *
  * 顺序是部署形态的决定:provisioning 装好的 dist 走 `windowDist` Config,
  * 开发布局走 `STARHUB_WINDOW_DIST`,最后才是仓库内 `dist-starhub-react`。

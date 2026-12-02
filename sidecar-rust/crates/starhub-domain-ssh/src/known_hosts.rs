@@ -1,5 +1,5 @@
 //! Host-key policy helpers. Persistence moved to the
-//! [`events::KnownHostsStore`] seam: the Tauri shell implements it over the
+//! [`events::KnownHostsStore`] seam: The host implements it over the
 //! SQLite `known_hosts` table, the sidecar over its own durable store.
 
 use russh::keys::HashAlg;

@@ -7,7 +7,7 @@
  * 展开库列表,右侧为内容区(本批为连接/库的只读概览,SQL 编辑器与结果网格等
  * 后续批次接入)。
  *
- * 命令面全部复用既有 Tauri command(starhub-commands 已授权,见
+ * 命令面全部复用既有工作台命令(见
  * capabilities/default.json + permissions/commands.toml):db_mysql_connect /
  * db_mysql_list_databases / db_mysql_list_tables 等;PG 复用 db_mysql_* 命令
  * (RPC 按 connId 内嵌类型分派 pgx)。连接按资产只建一次,disconnect 在关闭时

@@ -1,4 +1,4 @@
-//! `ssh_*` / `sftp_*` 方法面(M1 第 4 步):把 8 个模型工具一对一映射到
+//! `ssh_*` / `sftp_*` 方法面(第 4 步):把 8 个模型工具一对一映射到
 //! JSON-RPC 方法,内部转调 [`SshRuntime`] 的域操作。
 //!
 //! 方法名 = 工具名(与 `BRIDGED_TOOLS` 一致),bridge 的
@@ -27,7 +27,7 @@ pub fn domain_error(message: String) -> RpcError {
 
 /// 工具族校验:资产类型与工具不匹配 → 软错误(Ok 文本)。
 ///
-/// 与 Tauri 版 `execute_domain_tool` 的 `check_tool_asset_type` 同语义:
+/// 与 既有契约 `execute_domain_tool` 的 `check_tool_asset_type` 同语义:
 /// 「@ 数据库资产却调 ssh_exec」这类误路由必须拦下并给引导,而不是让域逻辑
 /// 报一句难懂的类型错误。资产不存在时返回 None(交给后续硬错误路径)。
 fn check_asset_family(runtime: &SshRuntime, name: &str, asset_id: &str) -> Option<Value> {

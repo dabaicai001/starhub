@@ -1,7 +1,7 @@
 /**
- * 壳内工作台页簿(去 Tauri 化 M2 第 6 步「iframe 搬入」)。
+ * 壳内工作台页簿。
  *
- * Tauri 壳退役前,资产实例操作页经 `openNewPage` 新开独立 webview 窗口
+ * 资产实例操作页经 `openNewPage` 开壳内页签
  * (label `starhub-page-<key>-*`),浏览器预览退化为新标签页。新架构里工作台
  * 不再是独立窗口,而是 dsh 主壳内的一个 keyed 主面板(`main` 槽
  * key=`starhub-workbench`):每个资产实例一页,由 iframe 承载同源的

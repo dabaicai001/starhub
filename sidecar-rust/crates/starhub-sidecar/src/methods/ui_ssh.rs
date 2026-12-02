@@ -1,14 +1,14 @@
-//! UI 方法面 B 组(去 Tauri 化 M2):交互会话——SSH 终端与 SFTP 面板。
+//! UI 方法面 B 组:交互会话——SSH 终端与 SFTP 面板。
 //!
 //! 工作台持有 connId(会话 id),与模型面(assetId)是两套定位方式:模型面
 //! `ssh_exec(assetId, command)` 由域工具执行器建连,UI 面 `ui.ssh_write(id, data)`
 //! 只对已存在的会话做读写。会话实体([`SshManager`])与传输任务
 //! ([`TransferManager`])本就住在 sidecar,本模块只做命令面平移:
-//! **参数形状、返回形状、错误文案与 `src-tauri/src/commands/{ssh,sftp}.rs`
+//! **参数形状、返回形状、错误文案与 既有契约
 //! 逐字一致**(用户可读文本是契约,不许漂移)。
 //!
 //! 窗口类动作(`ui.ssh_open_web_window`)是终态降级:网页访问窗口不搬,上游 dsh
-//! 原生提供 browser-use 及其可见面(去 Tauri 化 M3 定稿)。这里返回明确的中文
+//! 原生提供 browser-use 及其可见面。这里返回明确的中文
 //! 指引,而不是 -32601 的晦涩错误。
 
 use std::sync::Arc;
@@ -51,7 +51,7 @@ fn optional_u64(params: &Value, key: &str) -> Option<u64> {
     params.get(key).and_then(Value::as_u64)
 }
 
-/// 从会话表取 Arc 并立即释放主锁(不存在即 Tauri 同款文案)。
+/// 从会话表取 Arc 并立即释放主锁(不存在即 宿主 同款文案)。
 async fn session_arc(manager: &SshManager, id: &str) -> Result<Arc<Mutex<SshSession>>, RpcError> {
     let sessions = manager.sessions.lock().await;
     sessions
@@ -342,13 +342,13 @@ pub async fn test_ssh_connection(ssh: &SshRuntime, params: &Value) -> Result<Val
 
 /// `ui.ssh_open_web_window`:网页访问窗口——**不由 StarHub 提供**。
 ///
-/// 去 Tauri 化 M3 定稿:browser 的直播/操作面板去掉,上游 dsh 原生提供
+/// 
 /// browser-use 及其可见面。参数仍校验(调用方拿到的错误信息因此稳定)。
 pub fn ssh_open_web_window(params: &Value) -> Result<Value, RpcError> {
     let _ = required_str(params, "sessionId")?;
     let _ = required_str(params, "assetName")?;
     Err(RpcError::internal(
-        "网页访问已不由 StarHub 提供:上游 dsh 原生提供 browser-use 及其可见面(去 Tauri 化 M3 定稿)",
+        "网页访问已不由 StarHub 提供:上游 dsh 原生提供 browser-use 及其可见面",
     ))
 }
 
@@ -705,7 +705,7 @@ mod tests {
             assert_eq!(error.message, "Session not found");
             assert_eq!(error.code, crate::jsonrpc::error_codes::INTERNAL_ERROR);
         }
-        // 断开会话是幂等的(与 Tauri 版一致:不存在也返回 Ok)
+        // 断开会话是幂等的(与 既有契约一致:不存在也返回 Ok)
         ssh_disconnect(&ssh, &json!({ "id": "ghost" }))
             .await
             .expect("断开未知会话幂等成功");
@@ -747,7 +747,7 @@ mod tests {
 
     #[tokio::test]
     async fn write_paths_are_noops_without_a_live_channel() {
-        // 与 Tauri 版一致:会话存在但没有写通道时,写操作静默成功(Ok),
+        // 与 既有契约一致:会话存在但没有写通道时,写操作静默成功(Ok),
         // 由事件流(ssh:close)告知前端会话已断开。
         let (ssh, dir) = runtime_in_temp("no-channel");
         ssh_write(&ssh, &json!({ "id": "s1", "data": "ls\n" }))
@@ -827,7 +827,7 @@ mod tests {
     #[test]
     fn web_window_is_not_provided_anymore() {
         let error = ssh_open_web_window(&json!({ "sessionId": "s1", "assetName": "x" }))
-            .expect_err("网页访问窗口已去掉(M3 定稿)");
+            .expect_err("网页访问窗口已去掉");
         assert!(
             error.message.contains("已不由 StarHub 提供") && error.message.contains("browser-use"),
             "{}",

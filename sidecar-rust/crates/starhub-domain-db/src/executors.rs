@@ -1,9 +1,9 @@
-//! DB / Redis / ES / Docker 域工具执行器(去 Tauri 化 M1 从
-//! `src-tauri/src/harness/domain.rs` 平移,结果文本逐字保持)。
+//! DB / Redis / ES / Docker 域工具执行器
+//! 既有契约 平移,结果文本逐字保持)。
 //!
 //! 每个执行器的形状一致:按资产配置建连 → 执行 → 格式化 → 断开。
 //! 「按资产配置建连」需要资产存储(宿主提供 config),连接本身走
-//! [`GoSidecar`] 的 stdio JSON-RPC——这就是 M1 架构里
+//! [`GoSidecar`] 的 stdio JSON-RPC——这就是 架构里
 //! `starhub-sidecar-rust`(父)→ `starhub-sidecar`(Go,子) 的一跳。
 //!
 //! 结果文本格式与前端 `src/services/dshToolExecutor.ts` 对齐(模型可读文本),
@@ -725,7 +725,7 @@ pub async fn execute_docker(
 /// 与资产类型匹配,或该工具不需要资产类型约束(如 ssh_session_status)。
 /// 不匹配返回一段软错误引导(原样作文本回给模型,不 throw)。
 ///
-/// 从 `src-tauri/src/harness/domain.rs` 平移;覆盖 ssh_/sftp_(SSH 域)与
+/// 实现;覆盖 ssh_/sftp_(SSH 域)与
 /// db_query/redis_exec/es_*/docker_(本 crate),由方法面在派发前统一调用。
 pub fn check_tool_asset_type(asset_type: &str, db_type: &str, name: &str) -> Result<(), String> {
     // SSH / SFTP 工具族:只允许 ssh 资产。

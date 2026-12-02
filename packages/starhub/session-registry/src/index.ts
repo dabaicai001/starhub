@@ -22,7 +22,7 @@ export const name = 'starhub-session-registry'
 /** Declared dependency: the sdk-notifications hub must be ACTIVE before this plugin applies. */
 export const inject = ['sdk-notifications']
 
-/** 桥通知方法名;Rust 侧实现见 src-tauri/src/harness/mod.rs。 */
+/** 桥通知方法名;Rust 侧实现见 sidecar 的 `starhub/registry.sync`。 */
 const REGISTRY_SYNC_METHOD = 'starhub/registry.sync'
 
 /** session 种类(契约 §2.1)。 */

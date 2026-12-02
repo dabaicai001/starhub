@@ -2,7 +2,7 @@
  * Broker (Kafka / NSQ) metadata service — React 壳内版。
  *
  * 逐文件复制自 `src/services/broker.ts`(铁律 5:业务逻辑零重写,仅换调用方):
- * 原实现走 `@tauri-apps/api` 的 invoke,这里改走共享的顶层帧 Tauri 桥
+ * 原实现走旧版 `@tauri-apps/api` 的 invoke,这里改走共享的顶层帧桥
  * (`tauriInvoke`),Rust 侧命令 `broker_test` / `broker_overview` 原样复用。
  */
 

@@ -1,8 +1,7 @@
 /**
- * StarHub 直播/接管主面板(去 Tauri 化 M3「面板化」)。
+ * StarHub 直播/接管主面板。
  *
- * Tauri 壳退役前,直播是独立 webview 窗口(`android-live://` custom protocol +
- * 自包含 HTML 页 + WebCodecs 解码 H.264)。新架构里它是 dsh 主壳内的一个
+ * 直播是 dsh 主壳内的一个
  * keyed 主面板(`main` 槽 key=`starhub-live`):
  *
  * - **帧**:经宿主 upgrade 路由 `/starhub/live?channel=…&token=…` 连到 sidecar
@@ -11,11 +10,11 @@
  *   `live-frame.ts`)解码后画进同一个 canvas;
  * - **输入**:接管开启时,面板上的指针/滚轮/按键经同一条 WS 下行
  *   (`{"t":"input","action":{…}}`);未接管时服务端直接回 `not in takeover`
- *   (与 Tauri 直播页的 423 同文案),面板把原因显示在状态行;
+ *   (与既有 423 同文案),面板把原因显示在状态行;
  * - **接管**:开关经 `{"t":"takeover"}` 写帧枢纽——AI 写操作与人工操作因此
- *   互斥(域工具执行点读同一处),与 Tauri 窗口层的语义一致;
+ *   互斥(域工具执行点读同一处),与执行点语义一致;
  * - **坐标**:一律按「画面内容矩形 → 设备物理像素」映射,免疫信箱边距与
- *   分辨率差(与 Tauri 直播页同算法)。
+ *   分辨率差(同一算法)。
  *
  * 无页时渲染 null(面板不可见,不影响 layout 的 panel 记录)。
  */

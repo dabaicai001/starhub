@@ -84,10 +84,10 @@ export const inject = ['slots', 'connection', 'remote', 'remote.settings', 'layo
  */
 const TOOLS_PANEL_ID = 'starhub-tools' as MainPanelId
 
-/** 工作台主面板 id(去 Tauri 化 M2 第 6 步:资产实例操作页的壳内座位)。 */
+/** 工作台主面板 id(资产实例操作页的壳内座位)。 */
 const WORKBENCH_PANEL_ID = 'starhub-workbench' as MainPanelId
 
-/** 直播/接管主面板 id(去 Tauri 化 M3:Android 直播面板的壳内座位)。 */
+/** 直播/接管主面板 id(Android 直播面板的壳内座位)。 */
 const LIVE_PANEL_ID = 'starhub-live' as MainPanelId
 
 /**

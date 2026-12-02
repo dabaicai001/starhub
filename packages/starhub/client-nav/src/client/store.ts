@@ -15,7 +15,7 @@ import {
 } from '@deepseek-ai/dsh-client-store'
 import { routePrefixForAsset, STARHUB_SUBCATEGORIES, type InitialConnectionKind, type StarHubAsset } from './sections.ts'
 
-/** Rust get_assets 返回的 Asset 序列化形态(与 src-tauri/src/commands/asset.rs 一致)。 */
+/** Rust get_assets 返回的 Asset 序列化形态(与 sidecar 的资产形状一致)。 */
 export interface RustAsset {
   id: string
   type: string

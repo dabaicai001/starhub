@@ -1,23 +1,21 @@
-//! UI 方法面(`ui.<tauriCommand>`,去 Tauri 化 M2):React 工作台的前端命令。
+//! UI 方法面(`ui.<command>`):React 工作台的前端命令。
 //!
 //! 与模型面(方法名 = 模型工具名)分开注册——两个面对同一样资源的不同参数面
 //! (最典型:`sftp_list` 工具吃 `(assetId, path)`,工作台命令吃 `(id, path)`)。
 //! bridge 的 `POST /starhub/api/invoke` 把 `cmd` 统一加成 `ui.<cmd>` 前缀,
-//! 因此工作台的 113 个调用点一字不改,两个面也不可能互相踩。
+//! 因此工作台的调用点一字不改,两个面也不可能互相踩。
 //!
-//! 命名/返回形状以 **Tauri command 为契约**:工作台 `RustAsset` 是 snake_case,
-//! `ui.get_assets` 就返回 snake_case;错误文案与 `src-tauri/src/commands/asset.rs`
-//! 逐字一致(用户可读文本是契约,不许漂移)。
+//! 命名/返回形状以**工作台契约为准**:`RustAsset` 是 snake_case,
+//! `ui.get_assets` 就返回 snake_case;错误文案是用户可读文本契约,不许漂移。
 //!
-//! 本模块先落 A 组(资产 CRUD,存储已在 sidecar 手里);B/C/D 组按
-//! `docs/去Tauri化-M2-命令映射清单.md` 的步骤逐个搬。
+//! 本模块注册工作台的全部命令面(A 组资产 CRUD 起,到 B/C/D 组)。
 
 use serde_json::{json, Value};
 
 use crate::assets::AssetStore;
 use crate::jsonrpc::RpcError;
 
-/// 资产类型白名单(与 Tauri `assets` 表 CHECK 一致;Excel 已删)。
+/// 资产类型白名单(Excel 已删)。
 const ASSET_TYPES: &[&str] = &["ssh", "db", "docker", "local"];
 
 /// 取必填字符串参数。
@@ -39,7 +37,7 @@ fn optional_str(params: &Value, key: &str) -> Option<String> {
         .map(str::to_string)
 }
 
-/// 工作台参数负载:工作台按 Tauri command 契约把配置包在 `params` 键里
+/// 工作台参数负载:工作台把配置包在 `params` 键里
 /// (`invoke('create_asset', { params })`);直接发 JSON-RPC 的调用方(协议
 /// 测试、脚本)平铺下发。两种形态都受理,`params` 不是对象时退回平铺。
 fn payload(params: &Value) -> &Value {
@@ -64,7 +62,7 @@ fn tags_of(params: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// 校验资产类型(非法即参数错误,文案与 Tauri 侧一致)。
+/// 校验资产类型(非法即参数错误,文案是用户可读契约)。
 fn check_asset_type(asset_type: &str) -> Result<(), RpcError> {
     if ASSET_TYPES.contains(&asset_type) {
         return Ok(());
@@ -77,7 +75,7 @@ fn check_asset_type(asset_type: &str) -> Result<(), RpcError> {
 
 /// `ui.get_assets`:全量资产或 `assetId` 指定的单条资产(保持数组返回形态)。
 ///
-/// `config` 是**合并密钥后**的配置,与 Tauri 版 `get_assets` 经 keyring hydrate
+/// `config` 是**合并密钥后**的配置,与 `get_assets` 经 keyring hydrate
 /// 同语义:工作台的 SSH 终端与数据库面板直接从 `asset.config` 取密码建连
 /// (`buildSshAuth(asset.config)`),清单不合并就等于发空密码——服务端回
 /// `[AUTH_FAILED] Authentication rejected and no further methods available`
@@ -95,10 +93,10 @@ pub fn get_assets(store: &AssetStore, params: &Value) -> Result<Value, RpcError>
 
 /// `ui.create_asset` / `ui.update_asset`:新建或更新资产。
 ///
-/// 参数与 Tauri command 同形:`params` 里是
+/// 参数与工作台命令同形:`params` 里是
 /// `{ id?, type, name, config, groupId?, tags?, favorite? }`,update 另把 `id`
 /// 平铺在顶层(`{ id, params: { name, config } }`)。`id` 缺省即新建,**由 sidecar
-/// 生成 uuid**(与 Tauri 版 `create_asset(name, type, config) -> Asset` 同一约定):
+/// 生成 uuid**(同一约定:调用方不传 id 时由 sidecar 生成):
 /// 工作台「新建连接」对话框从来不带 id,此前这里硬要 `id`,界面上的表现是
 /// 「点创建没反应」——实际是 -32602「缺少 id」(2026-10-10 实测)。
 ///
@@ -123,7 +121,7 @@ pub fn upsert_asset(store: &AssetStore, params: &Value) -> Result<Value, RpcErro
         .or_else(|| existing.as_ref().map(|record| record.config.clone()))
         .unwrap_or(Value::Null);
     // 分组键两种拼法都认:工作台对话框发 snake_case 的 `group_id`,sidecar 契约
-    // 是 camelCase 的 `groupId`(Tauri 侧 command 参数名)。
+    // 是 camelCase 的 `groupId`(工作台参数名)。
     let group_id = payload
         .get("groupId")
         .or_else(|| payload.get("group_id"))
@@ -204,7 +202,7 @@ mod tests {
         assert!(serde_json::to_string(&items[0])
             .unwrap()
             .contains("group_id"));
-        // 清单合并密钥(Tauri 版 get_assets 同语义):工作台正是从 asset.config 取密码建连
+        // 清单合并密钥(与 get_assets 同语义):工作台正是从 asset.config 取密码建连
         assert_eq!(items[0]["config"]["password"], "s3cret");
         let selected = get_assets(&store, &json!({ "assetId": "a1" })).expect("get one");
         assert_eq!(selected, listed);
@@ -299,7 +297,7 @@ mod tests {
     }
 
     #[test]
-    fn parameter_validation_matches_the_tauri_wording() {
+    fn parameter_validation_matches_the_wording() {
         let (store, dir) = store("validate");
         let missing_type = upsert_asset(&store, &json!({ "name": "x" })).expect_err("缺 type");
         assert!(

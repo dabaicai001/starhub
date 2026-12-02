@@ -1,4 +1,4 @@
-//! Android 域运行时(M1 第 6 步):sidecar 侧的装配点。
+//! Android 域运行时(第 6 步):sidecar 侧的装配点。
 //!
 //! 工体在 [`starhub_domain_android`];这里提供四个 seam 的 sidecar 实现:
 //!
@@ -11,7 +11,7 @@
 //! | `LiveLauncher` | [`HubLiveLauncher`](crate::methods::android::HubLiveLauncher)(M3:帧通道) |
 //! | `TakeoverState` | [`HubTakeoverState`](starhub_live::HubTakeoverState)(M3:帧枢纽) |
 //!
-//! M3 起直播/接管不再是窗口面:`LiveLauncher` 直接开 [`starhub_live`] 的帧通道
+//! 起直播/接管不再是窗口面:`LiveLauncher` 直接开 [`starhub_live`] 的帧通道
 //! (scrcpy H.264 / 截图轮询 + 接管输入),接管标志由帧枢纽统一持有——域名工具
 //! 的执行点与面板读同一处,AI 写操作在接管期间一律拒绝(不撤销授权)。
 

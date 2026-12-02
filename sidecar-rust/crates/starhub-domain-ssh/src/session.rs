@@ -1994,7 +1994,7 @@ async fn authenticate_keyboard_interactive(
                     .await
                     .insert(session_id.to_string(), resp_tx);
 
-                // 发送 Tauri 事件到前端（始终弹窗,让用户确认/输入 TOTP 码）
+                // 发送 宿主 事件到前端（始终弹窗,让用户确认/输入 TOTP 码）
                 let payload = serde_json::json!({
                     "sessionId": session_id,
                     "instructions": instructions,
@@ -2097,7 +2097,7 @@ mod tests {
     ///
     /// PEM 头尾在运行时拼接:完整的 `-----BEGIN OPENSSH PRIVATE KEY-----`
     /// 字面量会命中仓库 secret 扫描的私钥模式,push protection 直接拒推
-    /// (本夹具从 M1 起就在仓库里,历史上线时还没有开该规则)。拆分后源文件
+    /// (本夹具从 起就在仓库里,历史上线时还没有开该规则)。拆分后源文件
     /// 不再含完整 PEM 头,base64 主体单独不构成私钥模式。
     fn openssh_test_key() -> String {
         const BODY: &str = "b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW\nQyNTUxOQAAACCzPq7zfqLffKoBDe/eo04kH2XxtSmk9D7RQyf1xUqrYgAAAJgAIAxdACAM\nXQAAAAtzc2gtZWQyNTUxOQAAACCzPq7zfqLffKoBDe/eo04kH2XxtSmk9D7RQyf1xUqrYg\nAAAEC2BsIi0QwW2uFscKTUUXNHLsYX4FxlaSDSblbAj7WR7bM+rvN+ot98qgEN796jTiQf\nZfG1KaT0PtFDJ/XFSqtiAAAAEHVzZXJAZXhhbXBsZS5jb20BAgMEBQ==";

@@ -17,7 +17,7 @@
  * 会话禁止请求宿主源(见 browser-guests.ts);两条路都不通时把链接落到剪贴板并给出
  * 可见提示。
  *
- * 浏览器预览(无 Tauri IPC)时 refresh 落入 preview 态,这里展示预览提示
+ * 浏览器预览(无宿主 IPC)时 refresh 落入 preview 态,这里展示预览提示
  * 而不是红错;其他拉取失败给错误 + 重试。
  *
  * 历史形态:rc.2 起先挂 shell.overlay 浮层(侧栏底部 footer.action 入口 +

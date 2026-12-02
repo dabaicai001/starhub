@@ -126,7 +126,7 @@ fn handle_frame(frame: &InboundFrame, ctx: &FrameContext) -> Option<OutboundResp
                     Ok(result)
                 })
             };
-            // 审计(设置 → 审计「AI」类别):域工具调用成功与失败都记,与 Tauri 版
+            // 审计(设置 → 审计「AI」类别):域工具调用成功与失败都记,与 既有契约
             // harness::tools 同口径;UI 面方法(ui.*)不记——那是用户自己的操作。
             if bridge::is_tool_method(&method) {
                 record_tool_audit(ctx, &method, &params, &outcome, started.elapsed());
@@ -164,7 +164,7 @@ const EXEC_ABORT_METHOD: &str = "starhub/exec.abort";
 ///
 /// target = 会话绑定资产的名称(资产已删回退 id,无绑定为空);detail 只取白名单
 /// 参数,失败时附错误原文。解析不出资产上下文时 asset_id/target 为空——
-/// 与 Tauri 版一致(审计不因缺少绑定而丢失)。
+/// 与 既有契约一致(审计不因缺少绑定而丢失)。
 fn record_tool_audit(
     ctx: &FrameContext,
     method: &str,

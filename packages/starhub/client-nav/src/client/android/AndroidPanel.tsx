@@ -3,7 +3,7 @@
  *
  * 设备不是「资产」(不经连接管理器落库),由 adb 现场发现,因此展开子类即
  * 渲染本面板,自己拉数据。每张卡片显示型号/serial/状态,
- * 就绪(state=device)设备提供「打开直播」——去 Tauri 化 M3 起不再是独立窗口,
+ * 就绪(state=device)设备提供「打开直播」——它是壳内直播面板,不再是独立窗口,
  * 而是开壳内直播面板通道(帧经宿主 upgrade 路由到 sidecar 的本地 WS);
  * unauthorized/offline 给一行处理提示。刷新按钮重新执行 adb devices -l。
  *

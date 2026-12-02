@@ -1,6 +1,5 @@
 /**
- * Workbench API routes: the HTTP/SSE face that replaces the Tauri IPC bridge
- * for the standalone React workbench.
+ * Workbench API routes: the HTTP/SSE face of the standalone React workbench.
  *
  * The handlers are exercised against node:http request/response fakes, so the
  * assertions pin the wire contract (status codes, JSON bodies, SSE framing)

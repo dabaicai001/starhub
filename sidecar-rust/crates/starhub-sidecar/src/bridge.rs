@@ -1,4 +1,4 @@
-//! 桥方法面:去 Tauri 化 M1 里从 `src-tauri/src/harness` 平移过来的「非工具」
+//! 桥方法面:
 //! JSON-RPC 方法(契约 §2.2)与工具成功后的 AI 起源领域事件回写(契约 §1/M4)。
 //!
 //! 与工具方法(方法名 = 工具名,结果 `{ text }`)不同,这些方法的对端是
@@ -39,13 +39,13 @@ pub fn is_tool_method(name: &str) -> bool {
         .any(|prefix| name.starts_with(prefix))
 }
 
-/// M6 任务轨迹的每会话资产上限(与 `src-tauri` 的 `record_task_asset` 一致)。
+/// 任务轨迹的每会话资产上限(与 既有契约 的 `record_task_asset` 一致)。
 const MAX_TASK_TRAIL_ASSETS: usize = 20;
 
-/// 桥状态:recentExecs 缓存 + M6 任务轨迹(都只服务 `starhub/live.snapshot`)。
+/// 桥状态:recentExecs 缓存 + 任务轨迹(都只服务 `starhub/live.snapshot`)。
 #[derive(Default)]
 pub struct BridgeState {
-    /// 每资产最近一次 AI 工具执行(覆盖式,与 Tauri 桥同语义)。
+    /// 每资产最近一次 AI 工具执行(覆盖式,与 宿主 桥同语义)。
     recent_execs: Mutex<HashMap<String, RecentExec>>,
     /// 会话 → 访问过的资产 id(去重保序,最多 20 个)。
     task_trails: Mutex<HashMap<String, Vec<String>>>,
@@ -70,7 +70,7 @@ impl BridgeState {
             .collect()
     }
 
-    /// 记录 M6 任务访问资产:去重保序,最多保留最近 20 个资产。
+    /// 记录 任务访问资产:去重保序,最多保留最近 20 个资产。
     pub fn record_task_asset(&self, session_id: &str, asset_id: &str) {
         if session_id.trim().is_empty() || asset_id.trim().is_empty() {
             return;
@@ -85,7 +85,7 @@ impl BridgeState {
         }
     }
 
-    /// M6 任务轨迹快照(`starhub/live.snapshot` 用)。
+    /// 任务轨迹快照(`starhub/live.snapshot` 用)。
     pub fn task_trails(&self) -> Vec<Value> {
         self.task_trails
             .lock()
@@ -167,7 +167,7 @@ pub const FOCUS_TOOL_METHOD: &str = "starhub/focus.tool";
 /// `starhub/live.snapshot` 请求方法(契约 §2.2)。
 pub const LIVE_SNAPSHOT_METHOD: &str = "starhub/live.snapshot";
 
-/// `starhub/live.endpoint` 请求方法(M3 帧出口):bridge 的
+/// `starhub/live.endpoint` 请求方法(帧出口):bridge 的
 /// `webServer.registerUpgrade` 用它拿本地 WS 端点(端口 + 路径前缀),
 /// 令牌由 `ui.live_token` 单独签发——端点可长期复用,令牌一次性。
 pub const LIVE_ENDPOINT_METHOD: &str = "starhub/live.endpoint";

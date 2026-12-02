@@ -1,6 +1,6 @@
-//! StarHub × dsh 联动契约(契约 §1 / §2.2,`docs/联动实施-桥接契约-2026-08-17.md`)。
+//! StarHub × dsh 联动契约。
 //!
-//! 两个宿主(Tauri 壳 / Rust sidecar)与 dsh 侧插件共用同一份形状:
+//! Rust sidecar 与 dsh 侧插件共用同一份形状:
 //! 领域事件 `{ kind, assetId?, ts, summary, data, origin? }`(ts 为秒级 unix
 //! 时间戳,`origin` 省略等价于 `"user"`),以及 `starhub_list_capabilities`
 //! 的模型可读静态文本。

@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.152.5-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.153.0-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,10 +59,10 @@
 
 ## 当前版本
 
-### v0.152.5 (2026-12-01)
-- 🔧 内置 AI 用户画像升级到 0.5.0：设置页新增「从历史对话初始化」，读取本 Profile 的历史会话总结稳定特征并写入画像（已有条目与锁定条目不被覆盖），带「读取历史会话 → 总结用户特征」两阶段进度条、可随时取消；模型不可用或调用失败会明确提示，不再静默显示为新增 0 条。
+### v0.153.0 (2026-12-02)
+- ✨ 数据访问闸门（新插件 `starhub-data-access-guard`）：AI 未经用户在会话中显式 @ 引用的终端/数据库资产，不得调用 `ssh_*` / `sftp_*` / `db_*` / `redis_*` / `es_*` 数据工具。默认硬拒绝（`deny`），可在「设置 → 插件 → StarHub 数据访问闸门」改为 `ask`（弹审批卡）或关闭；判定事实来自 sidecar 的会话→资产绑定（新增只读方法 `starhub/session.binding`），与工具执行点解析目标资产同源，子代理沿父链继承。工具描述统一补了一句「未显式 @ 引用会被拒绝」的前置条件。
 
-> 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
+> 版本变更见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 下载
 
@@ -83,8 +83,7 @@ StarHub 三端安装包自带 **AI 用户画像**。在 DSH 0.2.2-rc.3 或更新
 如果 Windows x64 的对应版本已发布到 npm，也可以输入 `@starhub/dsh-plugin@<版本>`。DSH 0.2.2+ 上，通过注册表安装的包支持在插件页原地更新，通过 `.tgz` 安装时使用卸载重装。
 
 > **不再提供 StarHub 品牌的 Electron 安装包(.exe)**(v0.143.0 起)。桌面壳、签名与更新栈归上游,
-> StarHub 只交付「插件 + 两个 sidecar 子进程 + 静态资产」;理由与迁移过程见
-> [docs/P3-删除vendor记录.md](./docs/P3-删除vendor记录.md)。
+> StarHub 只交付「插件 + 两个 sidecar 子进程 + 静态资产」，发布物是插件 tarball / npm 包，安装路径 = 官方 DSH + 装插件。
 
 ## 开发
 
@@ -105,7 +104,7 @@ npm run smoke:plugin-bundle      # 装进一次性 profile,官方宿主跑五条
 
 | 命令 | 作用 |
 |---|---|
-| `npm run build:lib` | Host 面:9 个 host 插件 → `lib/types/`(tsc) |
+| `npm run build:lib` | Host 面:10 个 host 插件 → `lib/types/`(tsc) |
 | `npm run build:lib:client` | Client 面:client-nav 的 tsc + 自包含客户端半边 |
 | `npm run build:window` | 构建 React 工作台(输出 `dist-starhub-react/`) |
 | `npm run sidecar:build` / `:release` | 构建 Go Sidecar |

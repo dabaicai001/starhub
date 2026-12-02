@@ -1,7 +1,7 @@
-//! `android_*` 方法面(M1 第 6 步):20 个 Android 工具一对一落到 JSON-RPC 方法。
+//! `android_*` 方法面(第 6 步):20 个 Android 工具一对一落到 JSON-RPC 方法。
 //!
 //! 与其它域同一套约定:方法名 = 工具名;结果文本逐字保持(契约)。
-//! 直播(scrcpy 帧 / 接管输入)是窗口面,M3 面板化;这里只经
+//! 直播(scrcpy 帧 / 接管输入)是窗口面,面板化;这里只经
 //! [`LiveLauncher`] seam 表达「打开直播」意图,接管状态由桥命令下发。
 
 use std::path::PathBuf;
@@ -48,7 +48,7 @@ impl CacheDir for EnvCacheDir {
 /// 直播启动(M3):注册帧通道 + 起轮询泵 + 后台尝试 scrcpy,并通知 bridge
 /// (面板据此切到直播 tab)。
 ///
-/// 与 Tauri 版「开窗口」同语义:用户点按钮 / 模型调 `android_open_live` 都是
+/// 与 既有契约「开窗口」同语义:用户点按钮 / 模型调 `android_open_live` 都是
 /// 打开直播的意图表达;差别只在承载物从窗口变成壳内面板 + WS 帧通道。
 pub struct HubLiveLauncher {
     source: starhub_live::android::AndroidLiveSource,
@@ -85,7 +85,7 @@ impl LiveLauncher for HubLiveLauncher {
 
 /// 接管状态:帧枢纽是唯一事实来源(面板的接管开关与 AI 写操作互斥读同一处)。
 ///
-/// Tauri 版是 `MemoryTakeover` 内存集合 + 桥命令维护;M3 起由 WS 的
+/// 既有契约是 `MemoryTakeover` 内存集合 + 桥命令维护;起由 WS 的
 /// `{"t":"takeover"}` 消息直接写帧枢纽,域名工具经 [`HubTakeoverState`] 读。
 pub type LiveTakeoverState = starhub_live::HubTakeoverState;
 
@@ -335,7 +335,7 @@ mod tests {
     #[test]
     fn takeover_hub_toggles() {
         use starhub_domain_android::TakeoverState;
-        // M3 起接管标志住在帧枢纽:没有通道时 is_takeover 恒 false,
+        // 起接管标志住在帧枢纽:没有通道时 is_takeover 恒 false,
         // set 在通道不存在时返回 false(不凭空造状态)。
         let hub = Arc::new(starhub_live::FrameHub::new());
         let takeover = starhub_live::HubTakeoverState::new(Arc::clone(&hub));

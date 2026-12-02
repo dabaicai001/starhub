@@ -1,7 +1,7 @@
 /**
  * SSH 终端显示设置(设置 → SSH):字体、字号、编码、光标闪烁。
  *
- * 持久化到 localStorage(key `starhub.terminal.settings`),不依赖 Tauri IPC,
+ * 持久化到 localStorage(key `starhub.terminal.settings`),不依赖宿主 IPC,
  * 因此在浏览器预览里也能读写。SSH 终端(SshTerminalOverlay)与 Docker exec
  * 终端(DockerExecTerminal)都消费这些值;字体/字号/光标在创建 xterm 时传入,
  * 编码经 TextDecoder(label)解码 PTY octets。

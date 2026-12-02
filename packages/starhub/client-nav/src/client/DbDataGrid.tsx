@@ -17,7 +17,7 @@
  * HubHex 风格 WHERE 条件栏(仿其表数据筛选输入):网格上方的条件输入框,占位
  * `id = xxx AND name LIKE '%xxx%'`,回车应用(服务端 raw filter 参数,后端包一层
  * `(…) WHERE`)、Shift+回车换行、Esc 清除;取代旧快捷筛选(其 quickFilter 参数
- * 未被 db_mysql_get_table_data 的 Tauri command 声明,原实现是被静默丢弃的死路)。
+ * 未被 db_mysql_get_table_data 的命令参数声明,原实现是被静默丢弃的死路)。
  *
  * v0.102.0:WHERE 栏加**字段提示**(whereSuggestions 纯函数):光标处有标识符词
  * 时提示列名(前缀优先、子串次之,带类型)与 SQL 关键字;表达式开头 / AND / OR /
@@ -33,7 +33,7 @@
  * `{ columns:[{name,type,nullable}], rows:unknown[][], totalRows?:number,
  * durationMs?:number, isSelect?:boolean, error?:string }`;`filter`(raw WHERE)/
  * `columnFilters` 由 db_mysql_get_table_data / db_clickhouse_get_table_data
- * 的 Tauri command 显式声明透传。
+ * 的命令参数显式声明透传。
  *
  * @module StarHub DB data grid (client)
  */
@@ -656,7 +656,7 @@ export function DbDataGrid({
         const sets: Record<string, unknown> = {}
         for (const c of changes) sets[c.col] = c.newValue
         // 参数名必须与 sidecar 的 ui.db_mysql_update_rows 契约一致(`where`):
-        // 旧 Tauri command 把 whereClause 改名后转发,去 Tauri 化后的 Rust 转发层
+        // 转发层是纯平铺转发(不做参数改名)
         // 是纯平铺转发,required 白名单只认 `where`;用 whereClause 会被参数校验
         // 直接拒绝(「缺少 where」),单元格保存永远失败。
         const args: Record<string, unknown> = { connId, table, sets, where: pkWhere }

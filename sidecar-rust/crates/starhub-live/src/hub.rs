@@ -1,21 +1,21 @@
 //! 帧枢纽:通道注册 / 一次性令牌 / 帧广播与重放 / 接管互斥。
 //!
-//! 对应 Tauri 直播窗口的三个注册表(live / scrcpy / 窗口栈)合一:
+//! 对应 直播面板的三个注册表(live / scrcpy / 窗口栈)合一:
 //! - **通道**(`Channel`)一源一通道,id 形如 `android:<serial>`;
 //! - **源**(帧生产者)经 `push_frame` 推帧,帧枢纽负责广播给当前订阅者 + 进环形
 //!   缓冲供迟到者重放;
-//! - **输入**(接管时的人工操作)经通道的 mpsc 交给源顺序执行——与 Tauri 的
+//! - **输入**(接管时的人工操作)经通道的 mpsc 交给源顺序执行——与 宿主 的
 //!   `LiveAction` → pump 同姿势;
 //! - **接管**标志是帧枢纽级(不是源级):域工具的执行点经 `TakeoverState`
 //!   seam 读它,AI 写操作一律拒绝(不撤销授权)。
 //!
-//! **只有一个帧源:Android**(去 Tauri 化 M3 定稿)。其它帧源的直播/接管
+//! **只有一个帧源:Android**。其它帧源的直播/接管
 //! **不做**——上游 dsh 原生提供 browser-use / computer-use 及其可见面,
 //! StarHub 重复造一份只会带来双轨维护。因此这里只登记 `android` 一种通道类型,
 //! 不为不存在的源预留位置(预留即漂移)。
 //!
 //! 通道生命周期:源启动(`open`)→ 订阅者接入 → **最后一个订阅者离开即关闭**
-//! (等价于 Tauri「关窗口即停泵 + 回收 scrcpy」),或源自行退出(adb 缺失 /
+//! (等价于 宿主「关窗口即停泵 + 回收 scrcpy」),或源自行退出(adb 缺失 /
 //! 设备离线 / scrcpy 流中断)。
 
 use std::collections::HashMap;
@@ -27,7 +27,7 @@ use tokio::sync::{broadcast, mpsc, watch};
 
 use crate::frames::{PacketRing, MSG_PNG};
 
-/// 通道类型(决定源与面板语义)。M3 定稿:仅 Android 一个帧源。
+/// 通道类型(决定源与面板语义)。当前:仅 Android 一个帧源。
 pub const KIND_ANDROID: &str = "android";
 
 /// 人工输入动作(面板 → 源)。`SetTakeover` 由帧枢纽自行处理,不转发给源。
@@ -41,7 +41,7 @@ pub enum LiveInput {
     SetTakeover(bool),
 }
 
-/// 手势类输入(与 Tauri 直播页 POST /input 的 body 同形状)。
+/// 手势类输入(与 直播面板 POST /input 的 body 同形状)。
 #[derive(Debug, Clone)]
 pub enum Gesture {
     Tap {
@@ -64,7 +64,7 @@ pub enum Gesture {
 }
 
 impl Gesture {
-    /// 从面板 JSON 解析;形状与 Tauri 直播页逐字对应(`type` + 坐标/键名/文本)。
+    /// 从面板 JSON 解析;形状与 直播面板逐字对应(`type` + 坐标/键名/文本)。
     pub fn parse(value: &Value) -> Option<Gesture> {
         let num = |key: &str| value.get(key).and_then(Value::as_i64);
         match value.get("type").and_then(Value::as_str)? {
@@ -382,7 +382,7 @@ impl Channel {
 /// 通道 id 白名单:`android:<serial>`,serial 过白名单形态
 /// (防路径/查询注入:通道 id 会进 WS URL)。
 ///
-/// M3 定稿只有 Android 一个帧源,因此 kind 只接受 `android`——不接受的 kind 在
+/// 当前只有 Android 一个帧源,因此 kind 只接受 `android`——不接受的 kind 在
 /// 这里就拒掉,比留到 `ui.live_open` 再报「不支持」更早失败。
 pub fn valid_channel_id(id: &str) -> bool {
     let Some((kind, target)) = id.split_once(':') else {
@@ -494,7 +494,7 @@ mod tests {
     fn channel_id_whitelist() {
         assert!(valid_channel_id("android:emulator-5554"));
         assert!(valid_channel_id("android:192.168.1.5:43217"));
-        // M3 定稿:只有 Android 一个帧源(其它前缀一律非法)
+        // 当前:只有 Android 一个帧源(其它前缀一律非法)
         assert!(!valid_channel_id("browser:page-1"), "browser 帧源已去掉");
         assert!(!valid_channel_id("android"));
         assert!(!valid_channel_id("android:"));
@@ -507,7 +507,7 @@ mod tests {
     }
 
     #[test]
-    fn gesture_parse_matches_the_tauri_live_page_shape() {
+    fn gesture_parse_matches_the_panel_shape() {
         assert!(matches!(
             Gesture::parse(&json!({"type":"tap","x":10,"y":20})).unwrap(),
             Gesture::Tap { x: 10, y: 20 }
@@ -537,7 +537,7 @@ mod tests {
             Gesture::parse(&json!({"type":"text","text":"hi"})).unwrap(),
             Gesture::Text { .. }
         ));
-        // 形状不完整 / 未知类型 / 空文本一律拒绝(与 Tauri 的 400 分支同语义)
+        // 形状不完整 / 未知类型 / 空文本一律拒绝(与 宿主 的 400 分支同语义)
         assert!(Gesture::parse(&json!({"type":"tap","x":1})).is_none());
         assert!(Gesture::parse(&json!({"type":"nope"})).is_none());
         assert!(Gesture::parse(&json!({"type":"text","text":""})).is_none());

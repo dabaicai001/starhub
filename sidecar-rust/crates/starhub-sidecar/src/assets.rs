@@ -1,17 +1,17 @@
-//! 资产存储:sidecar 侧的「assets 表 + Keyring」替代品(去 Tauri 化 M1)。
+//! 资产存储:sidecar 侧的「assets 表 + Keyring」替代品。
 //!
-//! 设计 §六数据迁移:Tauri SQLite 的资产注册表 → sidecar 自有存储(本模块的
+//! 设计 §六数据迁移:宿主 SQLite 的资产注册表 → sidecar 自有存储(本模块的
 //! JSON 文件),系统 Keyring → dsh credentials 服务(随 R7 一次性导入落地)。
 //! 因此这里把「非敏感配置」与「敏感字段」的读写各自 seam 化:
 //!
 //! - [`AssetStore`] 读 `assets.json`(部署变化项,路径经 bridge Config 注入,
 //!   环境变量 `STARHUB_ASSETS_FILE` 可覆盖);
-//! - [`SecretStore`] 是密钥 seam:M1 提供内存实现(测试)与文件实现
+//! - [`SecretStore`] 是密钥 seam:提供内存实现(测试)与文件实现
 //!   (开发/诊断用),原生 Keyring 实现随 §六 credentials 迁移补齐——
-//!   双跑期(Tauri 壳仍是生产资产源)刻意不碰系统密钥环。
+//!   双跑期(桌面壳仍是生产资产源)刻意不碰系统密钥环。
 //!
 //! `split_config` / `merge_config` 与 `SECRET_FIELDS` 和
-//! `src-tauri/src/keyring/mod.rs` 逐字一致:同一份资产存档在两侧必须解析出
+//! 既有契约 逐字一致:同一份资产存档在两侧必须解析出
 //! 同一份合并配置,否则迁移后模型会拿到缺字段的连接参数。
 
 use std::collections::HashMap;
@@ -23,7 +23,7 @@ use serde_json::{json, Value};
 use starhub_domain_ssh::asset_config::ssh_config_from_asset;
 
 /// 资产配置里的敏感字段(落敏感存储,绝不出现在 assets.json 明文里)。
-/// 与 `src-tauri/src/keyring/mod.rs::SECRET_FIELDS` 保持一致。
+/// 与既有契约的 `SECRET_FIELDS` 保持一致。
 pub const SECRET_FIELDS: &[&str] = &[
     "password",
     "privateKey",
@@ -61,7 +61,7 @@ pub fn merge_config(mut config: Value, secrets: Value) -> Value {
 /// 密钥存储 seam(原生 Keyring / 文件 / 内存)。
 ///
 /// 同步 API:sidecar 的 stdio 循环本就在专用线程上 `block_on` 逐个处理请求,
-/// 密钥读写(毫秒级)直接执行即可;Tauri 侧的 `spawn_blocking` 包装留在宿主。
+/// 密钥读写(毫秒级)直接执行即可;宿主侧的 `spawn_blocking` 包装留在宿主。
 pub trait SecretStore: Send + Sync {
     /// 读取密钥;不存在时返回 Err(与 `keyring::load` 的 "no entry found" 一致)。
     fn load(&self, key_id: &str) -> Result<Value, String>;
@@ -208,10 +208,10 @@ fn unix_now() -> i64 {
         .unwrap_or(0)
 }
 
-/// assets.json 的一行(字段名与 Tauri `assets` 表对齐)。
+/// assets.json 的一行(字段名与 宿主 `assets` 表对齐)。
 ///
-/// M2 起补上 UI 面(`ui.get_assets` 等)需要的元数据:分组、标签、收藏、时间戳。
-/// 读取时全部可选(缺省即零值),因此 M1 种下的 `{id,type,name,config}` 精简格式
+/// 起补上 UI 面(`ui.get_assets` 等)需要的元数据:分组、标签、收藏、时间戳。
+/// 读取时全部可选(缺省即零值),因此 种下的 `{id,type,name,config}` 精简格式
 /// 与带元数据的完整格式共存于同一份文件。
 #[derive(Debug, Clone)]
 pub struct AssetRecord {
@@ -222,7 +222,7 @@ pub struct AssetRecord {
     pub config: Value,
     /// 密钥存储引用;`None` = 无敏感字段。
     pub key_id: Option<String>,
-    /// 所属分组 id(Tauri `asset_groups.id`)。
+    /// 所属分组 id(宿主 `asset_groups.id`)。
     pub group_id: Option<i64>,
     /// 标签清单。
     pub tags: Vec<String>,
@@ -237,7 +237,7 @@ pub struct AssetRecord {
 }
 
 impl AssetRecord {
-    /// 序列化为 assets.json 的一行(camelCase,与 M1 的文件格式一致)。
+    /// 序列化为 assets.json 的一行(camelCase,与 的文件格式一致)。
     pub fn to_json(&self) -> Value {
         json!({
             "id": self.id,
@@ -513,7 +513,7 @@ impl AssetStore {
 
     /// 读资产并合并密钥,返回 `(资产类型, 合并后配置)`。
     ///
-    /// 与 `src-tauri/src/harness/domain.rs::load_asset_config` 同语义:
+    /// 与既有契约的 `load_asset_config` 同语义:
     /// config_json 解析失败按空对象处理(旧行为),key_id 存在则合并密钥。
     pub fn load_asset_config(&self, asset_id: &str) -> Result<(String, Value), String> {
         let record = self.get(asset_id)?;
@@ -531,7 +531,7 @@ impl AssetStore {
 
     /// 读 SSH 资产并组装连接配置,返回 `(资产名, SshConfig)`。
     ///
-    /// 与 `src-tauri/src/commands/ssh.rs::asset_ssh_config` 的错误文案逐字一致
+    /// 与既有契约的 `asset_ssh_config` 错误文案一致
     /// (类型不符 / 配置不完整),模型侧软错误引导不漂移。
     pub fn asset_ssh_config(
         &self,
@@ -550,7 +550,7 @@ impl AssetStore {
         Ok((record.name, config))
     }
 
-    /// 模型可读的资产摘要(与 `src/utils/aiMention.ts assetSummary` / Tauri
+    /// 模型可读的资产摘要(与 `src/utils/aiMention.ts assetSummary` / 宿主
     /// `harness/tools.rs::asset_summary` 同语义,只取非敏感字段)。
     pub fn asset_summary(asset_type: &str, name: &str, config: &Value) -> String {
         let get = |key: &str| config.get(key).and_then(Value::as_str).unwrap_or("");

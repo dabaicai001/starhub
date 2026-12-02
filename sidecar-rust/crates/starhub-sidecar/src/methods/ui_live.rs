@@ -13,7 +13,7 @@
 //! | `starhub/live.endpoint` | 桥命令:WS 端点(端口),供 `registerUpgrade` 用 |
 //!
 //! 输入与接管**不**占方法面:它们在 WS 上,且必须经过「接管中」校验
-//! (未接管时服务端直接回 `not in takeover`,与 Tauri 直播页的 423 同文案)。
+//! (未接管时服务端直接回 `not in takeover`,与 直播面板的 423 同文案)。
 //! 把它们也开成 `ui.*` 会多一条绕过面板的路径,没有收益。
 
 use serde_json::{json, Value};
@@ -53,7 +53,7 @@ fn channel_info_json(info: &ChannelInfo) -> Value {
 
 /// `ui.live_open`:打开一台设备的直播通道。
 ///
-/// M3 定稿只有 Android 一个帧源:其它帧源(browser 等)的直播/接管线**不做**——
+/// 当前只有 Android 一个帧源:其它帧源(browser 等)的直播/接管线**不做**——
 /// 上游 dsh 原生提供 browser-use / computer-use 及其可见面,StarHub 重复造一份
 /// 只会双轨维护。因此这里只接受 `kind: "android"`(缺省亦然),其它 kind 是明确
 /// 的参数错误而不是静默降级。
@@ -64,7 +64,7 @@ pub async fn live_open(live: &LiveRuntime, params: &Value) -> Result<Value, RpcE
         .unwrap_or(KIND_ANDROID);
     if kind != KIND_ANDROID {
         return Err(RpcError::invalid_params(format!(
-            "不支持的直播通道类型: {kind}(M3 定稿仅 android;其它帧源的直播/接管由 dsh 原生能力承接)"
+            "不支持的直播通道类型: {kind}(仅 android;其它帧源的直播/接管由 dsh 原生能力承接)"
         )));
     }
     let serial = required_str(params, "serial")?;
@@ -209,7 +209,7 @@ mod tests {
                 .await
                 .unwrap_err();
             assert!(
-                err.message.contains("M3 定稿仅 android")
+                err.message.contains("仅 android")
                     && err.message.contains("dsh 原生能力承接"),
                 "{kind}: {}",
                 err.message

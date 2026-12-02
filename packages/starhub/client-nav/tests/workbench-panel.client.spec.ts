@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 壳内工作台页簿(去 Tauri 化 M2 第 6 步):开页 / 同 key 聚焦 / 激活 / 关页
+ * 壳内工作台页簿:开页 / 同 key 聚焦 / 激活 / 关页
  * 的语义。页簿是「按 key 开窗/聚焦」的壳内替代——同 key 重复 open 不开第二份
  * (与 sidecar 侧 starhub/open.asset 的 open→focus 预判同语义),关掉当前页时
  * 激活余下页里最后开的一页,关未知 key 幂等。

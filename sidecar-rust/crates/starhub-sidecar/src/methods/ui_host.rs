@@ -1,13 +1,13 @@
-//! UI 方法面 D 组第三批·宿主持有能力(去 Tauri 化 M2):本机 shell 执行 +
-//! 归 Electron 壳 / M3 的能力降级。
+//! UI 方法面 D 组第三批·宿主持有能力:本机 shell 执行 +
+//! 归 Electron 壳 / 的能力降级。
 //!
-//! - [`local_shell_exec`]:从 `src-tauri/src/commands/local.rs` 平移。sidecar 与
+//! - [`local_shell_exec`]:实现。sidecar 与
 //!   桌面端**同机运行**,本机命令执行(Git 工作台的分支胶囊、AI 提交信息等)
 //!   不需要窗口,直接 spawn 平台默认非交互 shell 即可;行为(输出上限 / 超时
-//!   钳制 / 结果字段)与 Tauri 版逐字一致。
+//!   钳制 / 结果字段)与 既有契约逐字一致。
 //! - `screenshot_begin_region` / `plugin:dialog|open` / `plugin:app|version`:
-//!   **宿主持有能力**,M2 显式降级并指明归属——区域截图随 M3 帧服务落地,
-//!   文件对话框与版本号归 Electron 壳(见 M2 清单 §三 D 组)。
+//!   **宿主持有能力**,显式降级并指明归属——区域截图随 帧服务落地,
+//!   文件对话框与版本号归 Electron 壳(见 清单 §三 D 组)。
 
 use std::process::Stdio;
 use std::time::Instant;
@@ -88,7 +88,7 @@ where
 /// `ui.local_shell_exec`:在平台默认非交互 shell 里执行一条本机命令。
 ///
 /// Git 工作台与 AI 提交信息等场景复用;本机文件读写能力已由 DSH 主壳的 fs 工具
-/// 提供,StarHub 侧不再保留本地文件类命令(与 Tauri 版同一边界)。
+/// 提供,StarHub 侧不再保留本地文件类命令(与 既有契约同一边界)。
 pub async fn local_shell_exec(params: &Value) -> Result<Value, RpcError> {
     let command = params
         .get("command")
@@ -162,7 +162,7 @@ pub async fn local_shell_exec(params: &Value) -> Result<Value, RpcError> {
 /// 显式降级:屏幕/窗口捕获归 Electron 壳,sidecar 不做屏幕采集。
 pub fn screenshot_begin_region(_params: &Value) -> Result<Value, RpcError> {
     Err(RpcError::internal(
-        "区域截图暂不可用:屏幕/窗口捕获归 Electron 壳(去 Tauri 化 M2)",
+        "区域截图暂不可用:屏幕/窗口捕获归 Electron 壳",
     ))
 }
 
@@ -171,7 +171,7 @@ pub fn screenshot_begin_region(_params: &Value) -> Result<Value, RpcError> {
 /// 显式降级:文件选择归 dsh GUI 原生面(上游 directory-picker / file-upload)。
 pub fn plugin_dialog_open(_params: &Value) -> Result<Value, RpcError> {
     Err(RpcError::internal(
-        "文件对话框暂不可用:文件选择归 dsh GUI 原生面(去 Tauri 化 M2)",
+        "文件对话框暂不可用:文件选择归 dsh GUI 原生面",
     ))
 }
 

@@ -55,7 +55,7 @@ export const Config: z<{ answerer?: boolean; ownsPermissionSettings?: boolean }>
   ownsPermissionSettings: z.boolean().default(true),
 })
 
-/** 桥方法名;Rust 侧实现见 src-tauri/src/harness/mod.rs。 */
+/** 桥方法名;组合里 `answerer: false` 时由 dsh 自己的审批 UI 应答。 */
 const BRIDGE_METHOD = 'starhub/approval.request'
 
 // ── 风险词(移植自 commandGuard.ts RISKY_PATTERNS,语义硬编码、不可配置) ──

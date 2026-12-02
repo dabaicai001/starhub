@@ -1,5 +1,5 @@
 /**
- * StarHub SSH AI assistant (去 Tauri 化 M4 之后的新宿主插件;StarHub-local,
+ * StarHub SSH AI assistant (StarHub-local,
  * 不在上游)。
  *
  * 每个 SSH 终端页对应一个 **agent 作用域会话**:`ctx.agents.create()` 建根

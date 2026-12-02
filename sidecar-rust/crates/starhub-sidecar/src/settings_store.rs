@@ -1,7 +1,7 @@
 //! 文件设置存储(`starhub-settings.json`,一个扁平的 key→value 对象)。
 //!
-//! 设置文件与域无关,是宿主的共享存储——Android 域(adb 路径)、UI 面(浏览器
-//! 引擎 / Jev 配置)与直播泵读写的都是同一份。实现无内存缓存(每次读全部 /
+//! 设置文件与域无关,是宿主的共享存储——Android 域(adb 路径)与设置面
+//! 读写的都是同一份。实现无内存缓存(每次读全部 /
 //! 写穿透),多实例共存安全。
 
 use std::path::PathBuf;
@@ -39,7 +39,7 @@ impl FileSettingsStore {
         }
     }
 
-    /// 写一个设置(UI 面:adb 路径 / 浏览器引擎 / Jev 配置等)。
+    /// 写一个设置(UI 面:adb 路径等)。
     ///
     /// 域工具只需要读,写穿透只由 UI 面使用,因此不在任何域 trait 上。
     pub fn set(&self, key: &str, value: &str) -> Result<(), String> {

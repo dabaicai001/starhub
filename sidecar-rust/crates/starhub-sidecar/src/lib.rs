@@ -6,7 +6,7 @@
 //! methods through [`MethodRegistry`] and are covered by the same unit
 //! suites without a transport.
 //!
-//! Module map (M1 of the drop-Tauri migration):
+//! Module map (of the 模块划分):
 //!
 //! | module | contents |
 //! |---|---|

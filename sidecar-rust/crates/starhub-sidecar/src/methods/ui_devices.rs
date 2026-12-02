@@ -1,12 +1,12 @@
-//! UI 方法面 D 组第二批(去 Tauri 化 M2):Android 设备设置与直播入口的 UI 命令。
+//! UI 方法面 D 组第二批:Android 设备设置与直播入口的 UI 命令。
 //!
 //! 与模型面(`android_*` 工具)分离:这些是设置页 / 直播面板的状态读写,**不做
-//! 任何设备写操作**(写操作只由 AI 工具路径驱动,审批语义不被 UI 绕过)。Tauri 版
-//! 契约见 `src-tauri/src/commands/android.rs`,字段与文案逐字保持。
+//! 任何设备写操作**(写操作只由 AI 工具路径驱动,审批语义不被 UI 绕过)。既有契约
+//! 契约见 既有契约,字段与文案逐字保持。
 //!
 //! 设置在 [`FileSettingsStore`](crate::settings_store::FileSettingsStore)(与直播泵
 //! 共用同一份文件),本模块提供设置页与直播面板需要的三件事:adb 路径读 / 写 /
-//! 清除、设备列表只读、直播通道开启——`android_ui_open_live` 在 M3 真开通道
+//! 清除、设备列表只读、直播通道开启——`android_ui_open_live` 在 真开通道
 //! (帧出口)。
 
 use serde_json::{json, Value};
@@ -45,7 +45,7 @@ pub async fn android_get_config(android: &AndroidRuntime) -> Result<Value, RpcEr
 
 /// `ui.android_ui_set_adb_path`:保存(空 = 清除,回落自动探测)。
 ///
-/// 写前校验文件存在(文案与 Tauri 版一致);保存后清解析缓存,下一次 adb 调用
+/// 写前校验文件存在(文案与 既有契约一致);保存后清解析缓存,下一次 adb 调用
 /// 按新值生效。
 pub async fn android_set_adb_path(
     android: &AndroidRuntime,
@@ -101,9 +101,9 @@ pub async fn android_list_devices(android: &AndroidRuntime) -> Result<Value, Rpc
         .collect::<Vec<_>>()))
 }
 
-/// `ui.android_ui_open_live`:打开设备直播通道(M3 面板化的帧出口)。
+/// `ui.android_ui_open_live`:打开设备直播通道(面板化的帧出口)。
 ///
-/// 用户点「直播」按钮 = 审批表达(与 Tauri 版 `ui_open_live` 同口径,不需要
+/// 用户点「直播」按钮 = 审批表达(与 既有契约 `ui_open_live` 同口径,不需要
 /// 设备授权)。返回端点 + 首个一次性令牌:bridge 拿它代理 WS 给壳内面板。
 pub async fn android_open_live(
     live: &crate::live_runtime::LiveRuntime,
@@ -155,7 +155,7 @@ mod tests {
             .expect("set adb path");
         let config = android_get_config(&android).await.expect("config");
         assert_eq!(config["adbPath"], fake_adb.to_string_lossy().to_string());
-        // 不存在的路径:文案与 Tauri 版一致
+        // 不存在的路径:文案与 既有契约一致
         let error = android_set_adb_path(
             &android,
             &json!({ "path": dir.join("nope").to_string_lossy() }),

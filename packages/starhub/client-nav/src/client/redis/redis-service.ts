@@ -3,7 +3,7 @@
  *
  * 与 src/services/db.ts 的 redis* 封装同契约;入参统一 `{ connId, ... }`,
  * 命令名 `db_redis_*`(capabilities 已授权,见 permissions/commands.toml)。
- * 浏览器预览(无 Tauri IPC)时由顶层 tauriInvoke reject,组件据此展示预览提示。
+ * 浏览器预览(无宿主 IPC)时由顶层 tauriInvoke reject,组件据此展示预览提示。
  *
  * 分析能力(scan_all 全量带类型过滤 / slowlog / bigkey / memory_analysis)
  * 与 Go sidecar 的 `db.redis.*` handler 一一对应,参数名即 handler 的 JSON 字段名
@@ -187,8 +187,7 @@ export function redisDBSize(connId: string): Promise<RedisDbSize> {
 /** SCAN 增量遍历(游标分页 + MATCH 过滤)。
  *
  * 参数名必须是 `match`:sidecar 的 `db.redis.scan` handler 只解 JSON `match`
- * (旧 Tauri command 负责把前端 `match_pattern` 改名转发,去 Tauri 化后的
- * Rust 转发层是纯平铺转发)。发 `matchPattern` 会被静默丢弃,搜索框看似生效、
+ * (Rust 转发层是纯平铺转发,不做参数改名)。发 `matchPattern` 会被静默丢弃,搜索框看似生效、
  * 实际返回整库 key。
  * @param connId - 连接 id。
  * @param cursor - 游标,缺省从 0 开始。

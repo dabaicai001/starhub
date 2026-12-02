@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 直播帧线上解析(去 Tauri 化 M3):帧头、H.264 参数集提取、avcC 描述集构造、
+ * 直播帧线上解析:帧头、H.264 参数集提取、avcC 描述集构造、
  * 指针坐标映射。全部纯函数——线上格式与 `sidecar-rust/crates/starhub-live/
  * src/frames.rs` 逐字节对齐,两侧任一改动都必须同步,否则面板静默黑屏。
  */

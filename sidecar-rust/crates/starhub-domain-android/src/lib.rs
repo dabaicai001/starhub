@@ -1,4 +1,4 @@
-//! StarHub Android-device domain, extracted from the retired Tauri shell.
+//! StarHub Android-device domain, extracted from the host.
 //!
 //! 设计:`docs/superpowers/specs/2026-08-30-android-device-design.md`。
 //! 本域只服务用户真实的 Android 手机——误操作是真实后果,因此:
@@ -14,8 +14,8 @@
 //! PATH → 平台常见安装位置;全部缺失时报错文本带安装引导。不做自动下载
 //! (供应链风险,见 §3)。
 //!
-//! 直播(scrcpy H.264 / 轮询帧 / custom protocol)是**宿主窗口面**,M1 留在
-//! Tauri 侧;新架构下面板化(M3)由 sidecar 的帧出口供给。本 crate 只通过
+//! 直播(scrcpy H.264 / 轮询帧 / custom protocol)是**宿主窗口面**,留在
+//! 宿主侧;新架构下面板化(M3)由 sidecar 的帧出口供给。本 crate 只通过
 //! [`LiveLauncher`] seam 表达「打开直播」这一意图。
 
 pub mod adb;
@@ -45,7 +45,7 @@ pub trait CacheDir: Send + Sync {
     fn dir(&self, sub: &str) -> Result<std::path::PathBuf, String>;
 }
 
-/// 直播启动(宿主实现:Tauri 开窗口 / sidecar 注册帧会话)。
+/// 直播启动(宿主实现:宿主 开窗口 / sidecar 注册帧会话)。
 pub trait LiveLauncher: Send + Sync {
     fn open<'a>(
         &'a self,

@@ -1,11 +1,11 @@
-//! UI 方法面 D 组第一批(去 Tauri 化 M2):设置页的审计与告警。
+//! UI 方法面 D 组第一批:设置页的审计与告警。
 //!
-//! 两者在 Tauri 版都是 SQLite 表(`audit_log` / `alert_rule`),sidecar 换成
+//! 两者在 既有契约都是 SQLite 表(`audit_log` / `alert_rule`),sidecar 换成
 //! 自有 JSON 存储(见 [`crate::audit_store`] / [`crate::alert_store`]),**字段、
 //! 缺省、排序与文案逐字保持**:工作台 `AuditLogEntry` / `AlertRule` 接口是
 //! snake_case,方法返回就按 snake_case 序列化。
 //!
-//! 参数形态沿用 Tauri command 签名:`audit_list(limit?, offset?, categoryFilter?)`
+//! 参数形态沿用 工作台命令 签名:`audit_list(limit?, offset?, categoryFilter?)`
 //! 平铺;`alert_create(input)` / `alert_update(id, input)` 把规则体包在 `input`
 //! 键里。缺失即 -32602,文案与 A/B/C 组一致。
 
@@ -40,7 +40,7 @@ fn rule_input(params: &Value) -> Result<AlertRuleInput, RpcError> {
 
 /// `ui.audit_list`:分页查询(类别可选)。
 ///
-/// 缺省 `limit` 200、上限 1000(与 Tauri 版一致);负 limit 沿用 SQLite 语义
+/// 缺省 `limit` 200、上限 1000(与 既有契约一致);负 limit 沿用 SQLite 语义
 /// (LIMIT -1 = 不限条数),负 offset 当作 0。
 pub fn audit_list(ui: &UiRuntime, params: &Value) -> Result<Value, RpcError> {
     let limit = optional_i64(params, "limit").unwrap_or(200).min(1000);
@@ -69,7 +69,7 @@ pub fn audit_stats(ui: &UiRuntime, _params: &Value) -> Result<Value, RpcError> {
     Ok(json!(stats))
 }
 
-/// `ui.alert_create`:新建规则(id 由 sidecar 生成,与 Tauri 版 uuid 同地位)。
+/// `ui.alert_create`:新建规则(id 由 sidecar 生成,与 既有契约 uuid 同地位)。
 pub fn alert_create(ui: &UiRuntime, params: &Value) -> Result<Value, RpcError> {
     let input = rule_input(params)?;
     let rule = ui
@@ -79,7 +79,7 @@ pub fn alert_create(ui: &UiRuntime, params: &Value) -> Result<Value, RpcError> {
     Ok(json!(rule))
 }
 
-/// `ui.alert_update`:更新规则;不存在即硬错误(文案与 Tauri 版一致)。
+/// `ui.alert_update`:更新规则;不存在即硬错误(文案与 既有契约一致)。
 pub fn alert_update(ui: &UiRuntime, params: &Value) -> Result<Value, RpcError> {
     let id = required_str(params, "id")?;
     let input = rule_input(params)?;
@@ -105,12 +105,12 @@ pub fn alert_list(ui: &UiRuntime, _params: &Value) -> Result<Value, RpcError> {
 
 /// `ui.alert_test_webhook`:webhook 连通性测试。
 ///
-/// **M4 实做**:给 sidecar 引入 reqwest(0.12,本地 registry 缓存可离线装)。
+/// **实做**:给 sidecar 引入 reqwest(0.12,本地 registry 缓存可离线装)。
 /// 当初判「不为一个测试按钮引入 reqwest 全家桶」不划算;现在判「划算」——
 /// sidecar 已有 tokio runtime,reqwest 只是复用它的连接器,且告警外发本就是
 /// sidecar 该做的事(归口后不再依赖 Electron 壳是否暴露同类能力)。
 ///
-/// 语义(与 Tauri 版 `alert_test_webhook` 对齐):
+/// 语义(与 既有契约 `alert_test_webhook` 对齐):
 /// - `url` 必填,缺失即 -32602;非 http(s) 直接报错(不发起请求);
 /// - POST 一个探测载荷,3s 超时(测试按钮不该让用户等);
 /// - 2xx → `{ok:true,status}`;非 2xx / 网络错误 → 硬错误,文案带原因。
@@ -279,9 +279,9 @@ mod tests {
     }
 
     #[test]
-    fn alert_errors_keep_the_tauri_wording() {
+    fn alert_errors_keep_the_expected_wording() {
         let (ui, dir) = ui_in_temp("alert-errors");
-        // 不存在:硬错误,文案与 Tauri 版一致
+        // 不存在:硬错误,文案与 既有契约一致
         let error = alert_update(
             &ui,
             &json!({ "id": "ghost", "input": {

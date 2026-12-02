@@ -1,7 +1,7 @@
-//! 告警规则存储(去 Tauri 化 M2 D 组):Tauri SQLite `alert_rule` 表的 sidecar
+//! 告警规则存储:宿主 SQLite `alert_rule` 表的 sidecar
 //! JSON 版承载。
 //!
-//! 与 `src-tauri/src/commands/alert.rs` 的字段/缺省/文案逐字对齐:
+//! 与 既有契约 的字段/缺省/文案逐字对齐:
 //! - 线形状 snake_case(`duration_sec` / `webhook_url` / `cooldown_sec` /
 //!   `created_at` / `updated_at`,与工作台 `AlertRule` 接口一致);
 //! - 缺省:`enabled` = true、`duration_sec` = 0、`cooldown_sec` = 300;
@@ -10,7 +10,7 @@
 //! - `update` 保留 `created_at`、刷新 `updated_at`(与 SQL 版一致)。
 //!
 //! `alert_check`(规则求值 + webhook 外发)工作台不调用,故不在本批平移;
-//! `ui.alert_test_webhook` 自 M4 起实做(reqwest 外发,见 methods/ui_settings)。
+//! `ui.alert_test_webhook` 自 起实做(reqwest 外发,见 methods/ui_settings)。
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;

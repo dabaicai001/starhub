@@ -1,7 +1,7 @@
-//! 审计日志存储(去 Tauri 化 M2 D 组):Tauri SQLite `audit_log` 表的 sidecar
+//! 审计日志存储:宿主 SQLite `audit_log` 表的 sidecar
 //! JSON 版承载。
 //!
-//! 与 `src-tauri/src/commands/audit.rs` 的字段/语义逐字对齐:
+//! 与 既有契约 的字段/语义逐字对齐:
 //! - 条目字段 snake_case 线形状(`session_id` / `asset_id`,与工作台
 //!   `AuditLogEntry` 接口一致);
 //! - `list` 按 `timestamp DESC, id DESC` 分页(与 SQL 的 ORDER BY 同序);
@@ -11,7 +11,7 @@
 //! - 写入后修剪到 `MAX_AUDIT_ROWS` 条,只保留最新的(超上限删最早)。
 //!
 //! 写入方有两个:工作台的 `ui.audit_log`(UI 操作审计)与
-//! [`record_tool_call`](AI 工具调用审计,category="ai")——后者与 Tauri 版
+//! [`record_tool_call`](AI 工具调用审计,category="ai")——后者与 既有契约
 //! `harness::tools` 的审计同口径:action = 工具名,target = 绑定资产名
 //! (资产已删回退 id),detail 只取白名单参数(定位信息,绝不取凭据)。
 
@@ -21,10 +21,10 @@ use std::sync::Mutex;
 use chrono::TimeZone;
 use serde::{Deserialize, Serialize};
 
-/// 审计日志条数上限:超出后自动删除最早的记录(与 Tauri 版一致)。
+/// 审计日志条数上限:超出后自动删除最早的记录(与 既有契约一致)。
 pub const MAX_AUDIT_ROWS: usize = 5000;
 
-/// detail 里允许携带的参数白名单(与 Tauri 版 `AUDIT_ARG_WHITELIST` 逐字一致:
+/// detail 里允许携带的参数白名单(与 既有契约 `AUDIT_ARG_WHITELIST` 逐字一致:
 /// 只取命令文本 / SQL / 索引 / 容器 / 路径等定位信息,绝不取凭据字段)。
 const AUDIT_ARG_WHITELIST: &[&str] = &[
     "command",
@@ -243,7 +243,7 @@ fn trim_to_max(entries: &mut Vec<AuditEntry>) {
     entries.drain(..excess);
 }
 
-/// 字符截断(超长补省略号;与 Tauri 版 `truncate_chars` 同语义)。
+/// 字符截断(超长补省略号;与 既有契约 `truncate_chars` 同语义)。
 fn truncate_chars(text: &str, max: usize) -> String {
     if text.chars().count() > max {
         let kept: String = text.chars().take(max).collect();
@@ -269,7 +269,7 @@ pub struct ToolCallRecord<'a> {
     pub error: Option<&'a str>,
 }
 
-/// AI 工具调用审计(设置 → 审计「AI」类别;与 Tauri 版 `harness::tools` 同口径)。
+/// AI 工具调用审计(设置 → 审计「AI」类别;与 既有契约 `harness::tools` 同口径)。
 ///
 /// action = 工具名,target = 绑定资产名,detail 只取白名单参数 + `durationMs`,
 /// 失败时附 `error`。写入失败只告警,不阻断工具调用本身。

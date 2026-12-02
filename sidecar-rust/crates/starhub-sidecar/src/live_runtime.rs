@@ -1,19 +1,18 @@
-//! 直播/接管帧出口的 sidecar 装配点(去 Tauri 化 M3)。
+//! 直播/接管帧出口的 sidecar 装配点。
 //!
-//! 取代 Tauri 的直播窗口栈(`WebviewWindow` + custom protocol + 自包含页):
+//! 帧出口形态:
 //!
-//! | Tauri 直播窗口面 | sidecar 帧出口 |
+//! | 通道 | 形态 |
 //! |---|---|
-//! | `android-live://localhost/<serial>/*` | `ws://127.0.0.1:<port>/live/android:<serial>?token=…` |
-//! | `GET frame.png`(轮询) | 二进制帧 `kind=1`(PNG)推送 |
-//! | `GET video?since=`(scrcpy 增量) | 二进制帧 `kind=2`(H.264)推送 + 关键帧重放 |
-//! | `POST /input` + `POST /takeover` | WS 文本消息 `{"t":"input"}` / `{"t":"takeover"}` |
-//! | `live` / `scrcpy` 注册表 | [`FrameHub`] 的通道表 |
-//! | 关窗口停泵 + 回收 scrcpy | 最后一个订阅者离开即关通道(源自行回收) |
+//! | 连接 | `ws://127.0.0.1:<port>/live/android:<serial>?token=…` |
+//! | 静态帧 | 二进制帧 `kind=1`(PNG)推送 |
+//! | 视频 | 二进制帧 `kind=2`(H.264)推送 + 关键帧重放 |
+//! | 输入/接管 | WS 文本消息 `{"t":"input"}` / `{"t":"takeover"}` |
+//! | 通道表 | [`FrameHub`] |
+//! | 回收 | 最后一个订阅者离开即关通道(源自行回收) |
 //!
 //! **只有一个帧源:Android 真机。** 其它帧源的直播/接管线不做——
-//! 上游 dsh 原生提供 browser-use / computer-use 及其可见面(定稿记录见
-//! `docs/去Tauri化-M3-面板化清单.md`)。
+//! 上游 dsh 原生提供 browser-use / computer-use 及其可见面。
 //!
 //! 端口与令牌由 bridge 经 `starhub/live.endpoint` / `ui.live_token` 取得,
 //! 再由它的 `webServer.registerUpgrade` 以带鉴权的 path 暴露给 GUI 面板。

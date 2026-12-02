@@ -1,6 +1,6 @@
-//! adb 调用层:二进制解析 + 命令执行(从 `src-tauri/src/android/mod.rs` 平移)。
+//! adb 调用层:二进制解析 + 命令执行(实现)。
 //!
-//! [`Adb`] 是注入点(路径由调用方显式传入——与 Tauri 版 `adb_raw(&manager,
+//! [`Adb`] 是注入点(路径由调用方显式传入——与 既有契约 `adb_raw(&manager,
 //! &ctx.adb, …)` 同姿势):测试替身因此可以完全记录调用而不 spawn 真进程。
 
 use crate::manager::AndroidManager;
@@ -186,7 +186,7 @@ pub fn adb_missing_guidance() -> String {
 /// 解析 adb 路径(带缓存;显式配置与常见位置做 exists 校验)。
 ///
 /// 顺序(§3):设置 `android.adb_path` → `STARHUB_ADB_PATH` → PATH → 常见位置。
-/// `settings` 由宿主注入(Tauri = settings 表,sidecar = 文件设置)。
+/// `settings` 由宿主注入(宿主 = settings 表,sidecar = 文件设置)。
 pub async fn resolve_adb(
     manager: &AndroidManager,
     settings: &dyn SettingsStore,

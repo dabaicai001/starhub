@@ -1,7 +1,7 @@
-//! `android_*` 方法面执行体(20 个工具,从 `src-tauri/src/android/mod.rs` 平移;
+//! `android_*` 方法面执行体(20 个工具,实现;
 //! 结果文本逐字保持——模型可读文本是契约)。
 //!
-//! 与 Tauri 版的差异只有注入点:`app.state` / `crate::db` / 直播窗口全部换成
+//! 与 既有契约的差异只有注入点:`app.state` / `crate::db` / 直播窗口全部换成
 //! [`Android`](crate::Android) 上下文里的 seam。
 
 use serde_json::Value;
@@ -189,7 +189,7 @@ async fn record_frame(android: &Android<'_>, adb: &str, serial: &str, action: &s
 
 /// 直播接管中(AI 写操作互斥;不撤销授权)。
 ///
-/// 宿主注入的判定:Tauri 查 live 注册表;sidecar 侧由直播面板的接管状态经
+/// 宿主注入的判定:宿主 查 live 注册表;sidecar 侧由直播面板的接管状态经
 /// 桥命令下发。
 async fn guard_takeover(android: &Android<'_>, serial: &str) -> Result<(), String> {
     if android.is_takeover(serial) {

@@ -46,7 +46,7 @@ export const name = 'starhub-live-context'
 /** The agent registry that owns pre-step processing. */
 export const inject = ['agents']
 
-/** 桥方法名;Rust 侧实现见 src-tauri/src/harness/mod.rs(契约 §2.2)。 */
+/** 桥方法名;Rust 侧实现见 sidecar 的 `starhub/live.snapshot`(契约 §2.2)。 */
 const LIVE_SNAPSHOT_METHOD = 'starhub/live.snapshot'
 
 /** 一次快照 pull 的默认预算(首步最多等这么久;之后走缓存)。 */

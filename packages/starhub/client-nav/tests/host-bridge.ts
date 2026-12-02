@@ -1,5 +1,5 @@
 /**
- * 宿主桥测试替身(去 Tauri 化 M2):替代旧的 `window.__TAURI_INTERNALS__`
+ * 宿主桥测试替身:替代旧的 `window.__TAURI_INTERNALS__`
  * stub,服务 client-nav 全部 spec。
  *
  * - `stubHostBridge(handler)` 替换 globalThis.fetch(及 window.fetch,若存在),

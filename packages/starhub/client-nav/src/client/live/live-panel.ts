@@ -1,8 +1,7 @@
 /**
- * 壳内直播/接管面板的通道簿(去 Tauri 化 M3「面板化」)。
+ * 壳内直播/接管面板的通道簿。
  *
- * Tauri 壳退役前,直播/接管是独立 webview 窗口(`android-live://` /
- * `obscura-live://` custom protocol + 自包含页)。新架构里它是 dsh 主壳内的
+ * 直播/接管是 dsh 主壳内的
  * 一个 keyed 主面板(`main` 槽 key=`starhub-live`):一条通道一页,帧与输入走
  * 宿主 upgrade 路由 `/starhub/live`(见 `starhub-bridge` 的 `src/live.ts`,
  * 它把字节中继到 sidecar 的本地 WS)。

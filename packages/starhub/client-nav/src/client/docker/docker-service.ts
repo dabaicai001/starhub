@@ -2,8 +2,8 @@
  * Docker service for the shell-native Docker workbench.
  *
  * Thin wrapper over the StarHub Rust `docker_*` commands via the top-frame
- * Tauri IPC bridge (same pattern as `terminal/sftp-service.ts`). Mirrors the
- * Vue `src/services/docker.ts` contract so switching callers is zero-logic.
+ * bridge (same pattern as `terminal/sftp-service.ts`). The contract keeps the
+ * established argument shapes so switching callers is zero-logic.
  * All commands target a connection id (`connId`) produced by `dockerConnect`.
  *
  * @module StarHub Docker service (client)

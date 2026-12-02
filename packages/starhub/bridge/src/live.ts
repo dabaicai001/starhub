@@ -1,11 +1,9 @@
 /**
  * Live/takeover frame channel: the WebSocket seat between the dsh GUI panel and
- * the sidecar's local frame server (去 Tauri 化 M3;StarHub-local module).
+ * the sidecar's local frame server (StarHub-local module).
  *
- * The retired Tauri shell served the live view from a custom protocol
- * (`android-live://` / `obscura-live://`) inside a `WebviewWindow`. The dsh
- * Electron shell has no such window, so the frame channel rides the host's own
- * WebSocket upgrade route instead:
+ * The sidecar exports frames over a local WebSocket; this module relays them
+ * through the host's own WebSocket upgrade route:
  *
  * ```text
  * 壳内面板 ──ws://<host>/starhub/live?channel=…&token=…──▶ 本模块

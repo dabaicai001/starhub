@@ -10,7 +10,7 @@
 //! - `flags`:仅 H.264 有意义——bit0 = 关键帧、bit1 = 配置包(SPS/PPS);
 //! - 头部固定 6 字节,长度字段封顶 4MB(防畸形长度撑爆内存)。
 //!
-//! 与 Tauri 直播窗口的 `video` 端点(`[u64 base][记录…]`)不同:那边是 HTTP
+//! 与 直播面板的 `video` 端点(`[u64 base][记录…]`)不同:那边是 HTTP
 //! 拉取 + `since` 游标,这边是 WS 推送 + 「新订阅者从最近可独立解码的帧重放」,
 //! 语义等价(迟到者拿到关键帧),少一次游标协商。
 
@@ -28,7 +28,7 @@ pub const FLAG_CONFIG: u8 = 2;
 pub const FRAME_HEADER_LEN: usize = 6;
 /// 单帧载荷上限(4MB)。
 pub const MAX_FRAME_PAYLOAD: usize = 4 << 20;
-/// 环形缓冲字节上限(2Mbps × ~10s GOP ≈ 2.5MB,留余量;与 Tauri 版一致)。
+/// 环形缓冲字节上限(2Mbps × ~10s GOP ≈ 2.5MB,留余量;与 既有契约一致)。
 pub const RING_CAP_BYTES: usize = 8 << 20;
 
 /// 编码一帧线上消息。

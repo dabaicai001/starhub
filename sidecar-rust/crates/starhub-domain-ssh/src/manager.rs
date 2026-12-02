@@ -1,10 +1,10 @@
-//! SSH 会话管理器与进程内执行核心(去 Tauri 化 M1 从 `src-tauri/src/commands/ssh.rs` 平移)。
+//! SSH 会话管理器与进程内执行核心。
 //!
 //! 这里只保留与宿主无关的部分:会话表 / 代次守卫 / 在途 exec 取消句柄 /
-//! 建连与一次性 exec 通道。Tauri 专属的三件事留在 `src-tauri` 侧:
-//! 1. [`crate::events::EventSink`] 的 Tauri 实现(`adapters::TauriEventSink`);
+//! 建连与一次性 exec 通道。宿主 专属的三件事留在 既有契约 侧:
+//! 1. [`crate::events::EventSink`] 的 宿主 实现(`adapters::宿主EventSink`);
 //! 2. [`crate::events::KnownHostsStore`] 的 SQLite 实现;
-//! 3. `#[tauri::command]` 命令面(薄封装,转调本模块的 `*_core` 函数)。
+//! 3. `#[宿主::command]` 命令面(薄封装,转调本模块的 `*_core` 函数)。
 //!
 //! sidecar 侧以同一份代码建连/执行,只是注入自己的 sink 与存储实现。
 
@@ -205,7 +205,7 @@ impl SshManager {
 /// `asset_id` 是会话归属的 StarHub 资产(终端页连接时带入):AI 域工具据此
 /// 复用本会话执行命令,不再自建连接(v0.140.0 新模型)。
 ///
-/// 事件经 `sink` 送出(Tauri 侧是 Emitter,sidecar 侧是 JSON-RPC 通知);
+/// 事件经 `sink` 送出(宿主侧是 Emitter,sidecar 侧是 JSON-RPC 通知);
 /// 主机密钥策略取自 manager 注入的 [`KnownHostsStore`]。
 pub async fn connect_session(
     manager: &SshManager,

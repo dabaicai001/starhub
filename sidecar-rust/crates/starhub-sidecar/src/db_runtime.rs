@@ -1,5 +1,5 @@
 //! DB / Redis / ES / Docker 域运行时:Go sidecar 客户端 + 资产存储 + 主机密钥
-//! 存储的装配点(M1 第 5 步)。
+//! 存储的装配点(第 5 步)。
 //!
 //! 与 [`SshRuntime`](crate::runtime::SshRuntime) 平级:SSH 域自己管 russh
 //! 会话,DB 域把连接生命周期交给 Go sidecar(子进程)。两者共享同一份资产存储、

@@ -1,14 +1,14 @@
-//! SSH/SFTP 域运行时:sidecar 侧的装配点(M1 第 4/5 步)。
+//! SSH/SFTP 域运行时:sidecar 侧的装配点(第 4/5 步)。
 //!
 //! 执行体(会话生命周期 / 工具体 / 结果文本)已收敛到
-//! [`starhub_domain_ssh::tools`]——Tauri 壳与 sidecar 共用同一份代码,
+//! [`starhub_domain_ssh::tools`]——桌面壳与 sidecar 共用同一份代码,
 //! 差别只在注入:
 //!
-//! | 注入点 | sidecar | Tauri 壳 |
+//! | 注入点 | sidecar | 桌面壳 |
 //! |---|---|---|
 //! | [`AssetSource`] | `AssetStore`(assets.json + 密钥存储) | SQLite + Keyring |
 //! | [`ExecTracker`] | 自有 map(`starhub/exec.abort` 中断) | 桥的 `inflight_tools`(`drain()` 中断) |
-//! | [`EventSink`] | JSON-RPC 通知出口 | `tauri::Emitter` |
+//! | [`EventSink`] | JSON-RPC 通知出口 | `宿主::Emitter` |
 //!
 //! 本模块只做装配 + 会话绑定 / 注册表这两个 sidecar 专属状态。
 
@@ -268,7 +268,7 @@ impl ExecTracker for SshRuntime {
 /// 解析目标资产:显式 `assetId` 优先,否则用会话绑定(沿 subagent 父链)。
 ///
 /// SSH 与 DB 两个域的方法面共用(bridge 的 `starhub/tool.execute` 兼容层
-/// 最终也走到这里);无绑定时的引导文案与 Tauri 版 `execute_domain_tool` 一致。
+/// 最终也走到这里);无绑定时的引导文案与 既有契约 `execute_domain_tool` 一致。
 pub fn resolve_asset_id(
     bindings: &crate::bindings::SessionBindings,
     params: &serde_json::Value,
@@ -368,7 +368,7 @@ mod tests {
     #[tokio::test]
     async fn ssh_tools_report_missing_asset_without_touching_the_network() {
         let (runtime, dir) = runtime_in_temp("empty");
-        // 未知资产:resolve_user_session 在解析资产配置处失败,文案与 Tauri 版一致
+        // 未知资产:resolve_user_session 在解析资产配置处失败,文案与 既有契约一致
         let err = runtime
             .execute_ssh(
                 "ssh_exec",

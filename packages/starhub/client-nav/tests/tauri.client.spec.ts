@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * 共享宿主桥 seam(tauri.ts,去 Tauri 化 M2):`POST /starhub/api/invoke`
+ * 共享宿主桥 seam(tauri.ts):`POST /starhub/api/invoke`
  * 路由({ok:true,result} 解包 / {ok:false,error} reject / 非 2xx reject)、
  * args 缺省不带 args 键、共享 SSE 连接的事件扇出与 dispose、openNewPage
  * 装了壳内页宿主时走面板(不 window.open)、没装时退化为新窗口与被拦截、

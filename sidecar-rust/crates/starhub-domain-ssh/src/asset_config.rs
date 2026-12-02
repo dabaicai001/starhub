@@ -1,9 +1,8 @@
-//! 资产存档 JSON → [`SshConfig`] 的纯映射(去 Tauri 化 M1 从
-//! `src-tauri/src/commands/ssh.rs::asset_ssh_config` 平移)。
+//! 资产存档 JSON → [`SshConfig`] 的纯映射。
 //!
 //! 只保留与存储无关的部分:行读取(SQLite / sidecar 的 assets.json)与
-//! Keyring 密钥合并留在各自宿主,映射语义两侧必须逐字一致——
-//! 同一份资产存档在 Tauri 壳与 sidecar 下必须解析出同一条连接配置。
+//! Keyring 密钥合并留在各自宿主,映射语义保持一致——
+//! 同一份资产存档在桌面壳与 sidecar 下必须解析出同一条连接配置。
 
 use serde_json::Value;
 

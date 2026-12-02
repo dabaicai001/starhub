@@ -20,7 +20,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ComponentType } from 'react'
 
-/** 资产序列化形态(与 src-tauri/src/commands/asset.rs 一致,供匹配用)。 */
+/** 资产序列化形态(与 sidecar 的资产形状一致,供匹配用)。 */
 export interface StarHubAsset {
   id: string
   type: string

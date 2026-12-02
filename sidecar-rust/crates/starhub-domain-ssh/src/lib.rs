@@ -1,8 +1,8 @@
-//! StarHub SSH/SFTP domain, extracted from the retired Tauri shell.
+//! StarHub SSH/SFTP domain, extracted from the host.
 //!
-//! Module layout mirrors the original `src-tauri/src/ssh` tree; the host
+//! Module layout mirrors the original 既有契约 tree; the host
 //! seams ([`events::EventSink`], [`events::KnownHostsStore`]) replace the
-//! former direct `tauri::AppHandle` / SQLite couplings.
+//! former direct `宿主::AppHandle` / SQLite couplings.
 
 pub mod asset_config;
 pub mod auth;

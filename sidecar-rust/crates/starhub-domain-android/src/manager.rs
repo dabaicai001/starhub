@@ -1,4 +1,4 @@
-//! Android 管理器:任务级授权 + adb 路径缓存(从 `src-tauri/src/android/mod.rs`
+//! Android 管理器:任务级授权 + adb 路径缓存(从既有契约
 //! 平移,零改动;直播注册表留在宿主——那是窗口面)。
 //!
 //! 授权语义:任务级——`android_connect` 建立 session → serial 授权(60 分钟),

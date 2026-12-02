@@ -4,7 +4,7 @@
  * 自 `src/views/BrokerView.vue` 迁移(手册 P1 首个最小样本):结构保留、
  * class 换 dsw token、逻辑零改动。挂载即刷新 + 每 30 秒自动刷新(头部开关可
  * 暂停/恢复,大集群上全量拉取有成本);资产类型由 config.dbType 决定
- * (kafka / nsq),连接参数取自资产配置,数据经共享 Tauri 桥调 Rust
+ * (kafka / nsq),连接参数取自资产配置,数据经共享桥调 Rust
  * `broker_overview`。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -24,7 +24,7 @@ export interface BrokerViewProps {
   active?: boolean
 }
 
-/** 默认端口(kafka=9092 / nsq=4150,与 Vue 版一致)。 */
+/** 默认端口(kafka=9092 / nsq=4150)。 */
 function defaultPort(kind: BrokerKind): number {
   return kind === 'kafka' ? 9092 : 4150
 }
@@ -62,7 +62,7 @@ export function BrokerView({ asset, active = true }: BrokerViewProps) {
     inFlight.current = request
     setRefreshing(true)
     try {
-      // exactOptionalPropertyTypes:可选字段缺省时整体不传(与 Vue 版 undefined 语义一致)。
+      // exactOptionalPropertyTypes:可选字段缺省时整体不传。
       const params: BrokerConnectParams = {
         host,
         port: (typeof asset.config.port === 'number' ? asset.config.port : 0) || defaultPort(kind),

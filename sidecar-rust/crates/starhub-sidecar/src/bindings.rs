@@ -1,5 +1,4 @@
-//! 会话 → 资产绑定(从 `src-tauri/src/harness/mod.rs::HostBridgeState` 的绑定
-//! 逻辑平移,去 Tauri 化 M1;纯逻辑零改动)。
+//! 会话 → 资产绑定。
 //!
 //! dsh 侧 `bind_asset_context` / `open_connection` 把「当前会话 @ 了哪个资产」
 //! 记在这里;域工具执行时若参数没带 assetId,就沿 subagent 父链向上解析

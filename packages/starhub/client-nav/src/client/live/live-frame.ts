@@ -1,5 +1,5 @@
 /**
- * 直播帧的线上解析(去 Tauri 化 M3):sidecar 帧出口的二进制帧头与 H.264
+ * 直播帧的线上解析:sidecar 帧出口的二进制帧头与 H.264
  * 描述集构造。纯函数,单测覆盖——组件只负责把结果喂给 WebCodecs / canvas。
  *
  * 线上格式(与 `sidecar-rust/crates/starhub-live/src/frames.rs` 逐字节对齐):
@@ -136,8 +136,7 @@ export function extractParameterSets(payload: Uint8Array): { sps: Uint8Array; pp
  * 把面板上的指针坐标映射成设备物理像素。
  *
  * 视频按 `object-fit: contain` 排布,直接拿 CSS 坐标除宽高比会把信箱边距算进
- * 去,点击偏移随窗口尺寸漂移。这里按内容矩形反算(与 Tauri 直播页的
- * `contentRect()` 同算法)。
+ * 去,点击偏移随窗口尺寸漂移。这里按内容矩形反算(等效于 `contentRect()`)。
  *
  * @param clientX - 指针在视口里的横坐标。
  * @param clientY - 指针在视口里的纵坐标。

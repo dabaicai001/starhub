@@ -25,7 +25,7 @@ export const name = 'starhub-domain-events'
 /** Declared dependency: the sdk-notifications hub must be ACTIVE before this plugin applies. */
 export const inject = ['sdk-notifications']
 
-/** 桥通知方法名;Rust 侧实现见 src-tauri/src/harness/mod.rs。 */
+/** 桥通知方法名;Rust 侧实现见 sidecar 的 `starhub/domain.event`。 */
 const DOMAIN_EVENT_METHOD = 'starhub/domain.event'
 
 /** 每资产环形缓冲容量(契约 §5)。 */

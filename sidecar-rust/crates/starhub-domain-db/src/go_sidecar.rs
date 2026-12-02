@@ -1,11 +1,11 @@
-//! Go sidecar stdio JSON-RPC 客户端(去 Tauri 化 M1 从
-//! `src-tauri/src/sidecar/mod.rs` 平移,逻辑零改动)。
+//! Go sidecar stdio JSON-RPC 客户端
+//! 既有契约 平移,逻辑零改动)。
 //!
-//! sidecar 二进制(`starhub-sidecar-rust`)在 M1 架构里是 Go sidecar 的**父进程**:
+//! sidecar 二进制(`starhub-sidecar-rust`)在 架构里是 Go sidecar 的**父进程**:
 //! 模型工具 → sidecar-rust → Go sidecar(全部数据库/中间件适配)。
-//! 与 Tauri 时代的差异只有两点:
-//! 1. `start()` 不再收 `tauri::AppHandle`——进程生命周期由持有者自负;
-//! 2. 二进制查找优先环境变量 `STARHUB_GO_SIDECAR`(部署形态从「Tauri 壳的
+//! 与 早期实现的差异只有两点:
+//! 1. `start()` 不再收 `宿主::AppHandle`——进程生命周期由持有者自负;
+//! 2. 二进制查找优先环境变量 `STARHUB_GO_SIDECAR`(部署形态从「桌面壳的
 //!    同级目录」变成「sidecar-rust 的同级目录 / 配置注入」)。
 //!
 //! 协议:换行分帧 JSON-RPC 2.0(`{id, method, params}` → `{id, result|error}`),

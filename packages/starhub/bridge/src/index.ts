@@ -1,24 +1,22 @@
 /**
- * StarHub sidecar bridge(去 Tauri 化 M1;StarHub 本地包,不在上游)。
+ * StarHub sidecar bridge(StarHub 本地包,不在上游)。
  *
- * 迁移后的 StarHub 工具面执行端点:本插件在 dsh Host 进程内 spawn Rust
+ * StarHub 工具面的执行端点:本插件在 dsh Host 进程内 spawn Rust
  * sidecar,经 stdio JSON-RPC(换行分帧,与 `JsonRpcLineTransport` 逐字节对齐)
- * 把 sidecar 方法面暴露给模型。旧 Tauri 壳的 `src-tauri/src/harness` 应答方
- * 整体退役后,`starhub-tools` 等 9 个插件的 `starhub/tool.execute` 桥由本插件
- * 承接——兼容层见 `compat.ts` 的 {@link createBridgePeer},9 插件的 TS 侧
- * 零改动。
+ * 把 sidecar 方法面暴露给模型。`starhub-tools` 等插件的
+ * `starhub/tool.execute` 桥由本插件承接——兼容层见 `compat.ts` 的
+ * {@link createBridgePeer}。
  *
- * 本插件提供两个宿主私有服务(与 sdk-jsonrpc-server 在 Tauri 组合里提供的
- * 同名,二选一;重复提供会在加载期 fail loud):
+ * 本插件提供两个宿主私有服务(与 sdk-jsonrpc-server 同名,二选一;重复提供
+ * 会在加载期 fail loud):
  * - `sdk-transport`:桥 peer(`starhub/tool.execute` / `bind.asset` /
  *   `open.asset` / `focus.tool` / `live.snapshot` → sidecar 方法);
  * - `sdk-notifications`:入站通知 hub(sidecar 的 `starhub/domain-event` 按
  *   内层 event 名分发给 domain-events / session-registry 等订阅者)。
  *
  * 另挂工作台 API(`/starhub/api/invoke` + `/starhub/api/events` SSE):React
- * 工作台在独立组合里没有 Tauri IPC,这两条路由是它的调用/事件面(见
- * `workbench.ts`)。M3 再挂直播/接管帧通道(`/starhub/live` upgrade,见
- * `live.ts`):sidecar 的本地 WS 经本路由中继给壳内面板。
+ * 工作台的调用/事件面(见 `workbench.ts`)。直播/接管帧通道(`/starhub/live`
+ * upgrade,见 `live.ts`):sidecar 的本地 WS 经本路由中继给壳内面板。
  *
  * @module @deepseek-ai/dsh-starhub-bridge
  */
@@ -181,7 +179,7 @@ export async function apply(ctx: Context, config: BridgeConfig = {}): Promise<vo
     const sshSummary = observeSshConnections(sidecar)
     ctx.provide(SSH_SUMMARY_SERVICE, sshSummary.service)
     registerStatusTool(ctx, () => sidecar)
-    // 工作台 API(React 工作台的调用/事件面;独立组合里没有 Tauri IPC)。
+    // 工作台 API(React 工作台的调用/事件面)。
     ctx.effect(
       () => ctx.webServer.register({
         kind: 'exact',

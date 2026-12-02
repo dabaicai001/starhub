@@ -1,4 +1,4 @@
-//! DB / Redis / ES / Docker 方法面(M1 第 5 步):15 个模型工具一对一落到
+//! DB / Redis / ES / Docker 方法面(第 5 步):15 个模型工具一对一落到
 //! JSON-RPC 方法,内部经 [`starhub_domain_db`] 的执行器走 Go sidecar。
 //!
 //! | 工具 | 方法 | 下游(Go sidecar) |
@@ -23,7 +23,7 @@ use super::ssh::{domain_error, tool_args};
 /// 资产解析结果:三岔口(就绪 / 软错误 / 硬错误)。
 ///
 /// 软错误 = 原样作文本回给模型(工具族不匹配的引导),硬错误 = RPC 错误。
-/// 与 Tauri 版 `execute_domain_tool` 的语义一致。
+/// 与 既有契约 `execute_domain_tool` 的语义一致。
 enum AssetResolution {
     Ready {
         asset_type: String,
@@ -336,7 +336,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// 空 SQL:软错误(与 Tauri 版一致,不触网)。
+    /// 空 SQL:软错误(与 既有契约一致,不触网)。
     #[tokio::test]
     async fn db_query_with_empty_sql_is_a_soft_error() {
         let (runtime, dir) = runtime_in_temp("emptysql");

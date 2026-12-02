@@ -11,8 +11,7 @@
  * 交互优化(相对 Vue):浅色状态徽章、操作后即时刷新、空态/加载/错误引导、
  * 危险操作(删除/清理)二次确认、按状态分组的概览卡。
  *
- * 命令面全部复用既定 Tauri command(starhub-commands 已授权,见
- * capabilities/default.json + permissions/commands.toml 的 docker_* 组)。
+ * 命令面全部复用既有工作台命令(经 `ui.docker_*` 面)。
  *
  * @module StarHub Docker workbench (client)
  */

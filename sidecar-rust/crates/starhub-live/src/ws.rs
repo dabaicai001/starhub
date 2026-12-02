@@ -1,6 +1,6 @@
 //! 本地 WS server(127.0.0.1 + 一次性 token)——直播/接管帧出口的根。
 //!
-//! 为什么是 WS 而不是 Tauri 的 custom protocol:
+//! 为什么是 WS 而不是 宿主 的 custom protocol:
 //! - bridge 插件要用 `webServer.registerUpgrade` 把这条通道以带鉴权的 path
 //!   暴露给 GUI(§3.1 / 风险 R3),upgrade 的原生对端就是 WS;
 //! - 帧是**推送**语义(H.264 12fps / PNG 400ms),HTTP 拉取 + `since` 游标要多
@@ -232,7 +232,7 @@ async fn serve_connection(
         }
     }
 
-    // 退订;最后一个订阅者离开即关闭通道(等价 Tauri 关窗口)
+    // 退订;最后一个订阅者离开即关闭通道(等价 宿主 关窗口)
     if channel.unsubscribe() == 0 {
         hub.close(channel.id());
     }
@@ -284,7 +284,7 @@ async fn handle_client_message(
         }
         Some("input") => {
             if !channel.takeover() {
-                // 423 语义逐字保持(Tauri 直播页同文案)
+                // 423 语义逐字保持(直播面板同文案)
                 send_json(ws, &json!({"t":"error","error":"not in takeover"})).await?;
                 return Ok(());
             }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 清理 StarHub 自有包的构建产物(替代 Tauri 时代的 clean-vendor-starhub.mjs)。
+ * 清理 StarHub 自有包的构建产物。
  *
  * 清三处:每个包的 `lib/`(tsc 的 lib/types + 客户端 bundle)、工作台 app 的
  * `dist/`、以及 tsc 的增量信息。`lib/` 与 `dist/` 都已在 .gitignore 里。

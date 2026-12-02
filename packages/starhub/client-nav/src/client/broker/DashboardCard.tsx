@@ -2,7 +2,7 @@
  * 仪表盘通用卡片(React 壳内版)——自 `src/components/dashboard/DashboardCard.vue`
  * 逐组件迁移:DOM 结构保留、class 全换 dsw token、逻辑零改动(铁律 5)。
  *
- * 行为对齐 Vue 版:点击卡片打开实时指标详情(模态),内含趋势图(采样
+ * 点击卡片打开实时指标详情(模态),内含趋势图(采样
  * 历史折线 / 占比圆环)、明细列表与明细表;value/chartValue/sampleKey
  * 变化时追加一个采样点(保留最近 20 个)。
  */
@@ -56,7 +56,7 @@ export interface DashboardCardProps {
   sampleKey?: string | number
 }
 
-/** 颜色 → CSS 语义 token(与 Vue 版 color-* 主题一一对应,dsw 无 yellow/purple 专属别名,取静态色)。 */
+/** 颜色 → CSS 语义 token(dsw 无 yellow/purple 专属别名,取静态色)。 */
 export const DASHBOARD_COLOR_TOKENS: Record<DashboardColor, string> = {
   cyan: 'var(--dsw-alias-state-business-primary)',
   green: 'var(--dsw-alias-state-success-primary)',
@@ -66,11 +66,11 @@ export const DASHBOARD_COLOR_TOKENS: Record<DashboardColor, string> = {
   blue: 'var(--dsw-static-blue-450)',
 }
 
-/** 默认描述文案(与 Vue 版一致)。 */
+/** 默认描述文案。 */
 const DEFAULT_DESCRIPTION = '该指标来自当前连接的实时采集结果,每 30 秒自动刷新一次。'
 
 /**
- * 从 value/chartValue 提取数值;无法解析返回 null(Vue 版 numericValue)。
+ * 从 value/chartValue 提取数值;无法解析返回 null。
  * @param value - 展示值(可带千分位/文本前缀)。
  * @param chartValue - 显式图表数值(优先)。
  * @returns 数值或 null。
@@ -85,7 +85,7 @@ export function dashboardNumericValue(value: string | number, chartValue?: numbe
 }
 
 /**
- * 折线采样点的 SVG 坐标串(与 Vue 版 linePoints 同算法)。
+ * 折线采样点的 SVG 坐标串。
  * @param points - 采样点。
  * @param min - 纵轴下限。
  * @param max - 纵轴上限。

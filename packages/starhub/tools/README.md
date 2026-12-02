@@ -13,15 +13,14 @@ AI 会话绑定到资产,不打开或聚焦窗口),以及两个 UI 动作工具(
 
 工具不在 dsh 进程内执行;`execute` 经 JSON-RPC 双向 request
 (方法 `starhub/tool.execute`,参数 `{ sessionId, name, args }`,sessionId 取自
-`exec.agent.session.id`,结果为模型可读文本)桥回 StarHub 侧执行端点——去 Tauri 化
-后是 `starhub-bridge` 插件 spawn 的 Rust sidecar(方法名 = 工具名)。
+`exec.agent.session.id`,结果为模型可读文本)桥回 StarHub 侧执行端点——
+`starhub-bridge` 插件 spawn 的 Rust sidecar(方法名 = 工具名)。
 
 确认语义不在本包:`starhub-approval-bridge` 插件在 tools/pre-execute 按只读/风险分级
-升级为 ask,经 ctx.approval 桥到前端确认卡(方案 5.2);`_confirmed` 双工具
-形态随之退役(旧前端 aiTools.ts 的 ssh_exec_confirmed 等不再存在)。
+升级为 ask,经 ctx.approval 桥到前端确认卡(方案 5.2)。
 
 依赖同组合的 `@deepseek-ai/dsh-starhub-bridge` 提供的 `sdk-transport` 兼容层服务
-(见 bridge 包 README;去 Tauri 化 M1 起替代原先的 `sdk-jsonrpc-server` 本地补丁);
+(见 bridge 包 README);
 组合中缺失时加载即报错。
 
 ## Model Experience

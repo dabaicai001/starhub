@@ -10,8 +10,8 @@
 //! - AI 起源事件由宿主在 `starhub/tool.execute` 成功后自动生成(origin=ai),
 //!   用户起源事件由前端上报。
 //!
-//! 从 `src-tauri/src/harness/events.rs` 与 `tools.rs::list_capabilities`
-//! 整体平移(去 Tauri 化 M1):两个宿主共用同一份实现,事件形状与模型可读
+//! 从既有契约 与 `tools.rs::list_capabilities`
+//! 整体平移:两个宿主共用同一份实现,事件形状与模型可读
 //! 能力文本因此不可能漂移。
 
 use serde::{Deserialize, Serialize};
@@ -241,7 +241,7 @@ pub struct RecentExec {
 }
 
 /// `starhub_list_capabilities` 的模型可读文本:静态能力清单
-/// (内容照抄旧前端 executeWorkspaceTool / `src-tauri` 的 `list_capabilities`,
+/// (内容照抄旧前端 executeWorkspaceTool / 既有契约 的 `list_capabilities`,
 /// 逐字保持——模型可读文本是契约,不许漂移)。
 pub fn capabilities_text() -> String {
     serde_json::json!({

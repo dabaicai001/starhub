@@ -1,14 +1,14 @@
 //! Android 帧源:scrcpy H.264 + 截图轮询兜底 + 接管输入。
 //!
-//! 从 `src-tauri/src/android/mod.rs` 的直播窗口面平移(零改动级):
+//! 实现(零改动级):
 //! - **scrcpy 模式**:bundled scrcpy-server v2.7 推送到设备 → `app_process`
 //!   启动 → H.264 经 `adb forward` 回本机 → 帧元头解析进帧枢纽;
 //! - **轮询模式(兜底)**:pump 周期 `exec-out screencap`,scrcpy 就绪即跳过;
 //! - **接管输入**:面板手势 → 通道 mpsc → pump 顺序 `adb shell input`;
 //! - **失败降级**:任一步失败把原因写进通道元数据 `error`,面板据此展示,
-//!   直播保持轮询模式(与 Tauri 的 meta 端点同语义)。
+//!   直播保持轮询模式(与 宿主 的 meta 端点同语义)。
 //!
-//! 与 Tauri 版的差异只有两处,都是「窗口面 → 帧出口」的必然:
+//! 与 既有契约的差异只有两处,都是「窗口面 → 帧出口」的必然:
 //! 1. 帧不再进 `LiveSession.frame` 单槽,而是 `channel.push_frame`(广播 + 环);
 //! 2. 会话存活性不再查 `live` 注册表,而是查帧枢纽是否还持有该通道
 //!    (最后一个订阅者离开即关闭,等价关窗口)。
@@ -35,7 +35,7 @@ pub const SCRCPY_SERVER_VERSION: &str = "2.7";
 pub const SCRCPY_DEVICE_PATH: &str = "/data/local/tmp/starhub/scrcpy-server";
 /// 直播 pump 两帧之间的间隔(轮询模式;截图自身耗时 300-500ms)。
 pub const LIVE_PUMP_INTERVAL: std::time::Duration = std::time::Duration::from_millis(400);
-/// 环境变量:scrcpy-server 本地路径(M4 provisioning 落盘后由 bridge 注入)。
+/// 环境变量:scrcpy-server 本地路径(provisioning 落盘后由 bridge 注入)。
 pub const SCRCPY_SERVER_ENV_KEY: &str = "STARHUB_SCRCPY_SERVER";
 
 /// Android 帧源(与 sidecar 的 Android 域运行时共用 adb / 设置 / 管理器)。

@@ -1,19 +1,19 @@
-//! UI 方法面 C 组(去 Tauri 化 M2):数据面连接(db / redis / es / docker / broker)。
+//! UI 方法面 C 组:数据面连接(db / redis / es / docker / broker)。
 //!
 //! 工作台持有 connId,而**连接生命周期本来就在 Go sidecar 的连接池里**(connId
-//! 就是跨进程概念),因此本组是**纯转发**:Tauri 版的
-//! `src-tauri/src/commands/{db,docker,broker}.rs` 本身就是 `sidecar.call(rpc, params)`
-//! 的薄封装,M2 把这层薄封装搬进 sidecar,反而少一次进程间往返。
+//! 就是跨进程概念),因此本组是**纯转发**:既有契约的
+//! 既有契约 本身就是 `sidecar.call(rpc, params)`
+//! 的薄封装,把这层薄封装搬进 sidecar,反而少一次进程间往返。
 //!
-//! 两种参数形态(由 Tauri command 的签名决定,逐字保持):
+//! 两种参数形态(由 工作台命令 的签名决定,逐字保持):
 //! - [`Shape::Wrapped`]:connect / test 类命令形如 `fn(params: Value)`,工作台把
 //!   配置包在 `params` 键里下发 → 拆封后转发;
 //! - [`Shape::Flat`]:连接面命令形如 `fn(conn_id: String, …)`,工作台平铺下发 →
 //!   原样转发。
 //!
-//! `required` 是参数白名单(对应 Tauri 的非 Option 参数):缺失即 -32602,文案与
+//! `required` 是参数白名单(对应 宿主 的非 Option 参数):缺失即 -32602,文案与
 //! A/B 组一致("缺少 {key}");可选键一律**不下发默认值**,由 Go sidecar 自己兜
-//! (同一份 Go 代码,默认值语义与 Tauri 版完全一致)。
+//! (同一份 Go 代码,默认值语义与 既有契约完全一致)。
 
 use serde_json::Value;
 
@@ -32,7 +32,7 @@ enum Shape {
 /// Go RPC 目标:固定方法名,或 broker 的 `broker.{kind}.{verb}`。
 enum Target {
     Fixed(&'static str),
-    /// kind 白名单 kafka/nsq(文案与 Tauri 版 `unsupported broker: {kind}` 逐字一致)。
+    /// kind 白名单 kafka/nsq(文案与 既有契约 `unsupported broker: {kind}` 逐字一致)。
     Broker(&'static str),
 }
 
@@ -654,7 +654,7 @@ pub const COMMANDS: &[Spec] = &[
 
 /// 转发一条 C 组命令:参数白名单 → 拆封/平铺 → Go sidecar RPC。
 ///
-/// Go 侧错误原文透传(`RPC error {code}: {message}` 或适配器错误),与 Tauri 版
+/// Go 侧错误原文透传(`RPC error {code}: {message}` 或适配器错误),与 既有契约
 /// `sidecar.call` 的用户可读文本一致。
 pub async fn forward(db: &DbRuntime, spec: &Spec, params: &Value) -> Result<Value, RpcError> {
     for key in spec.required {
@@ -796,7 +796,7 @@ mod tests {
                 .is_some_and(|id| id.starts_with("mysql-conn-")),
             "{result}"
         );
-        // 缺 params 信封:参数错误(与 Tauri serde 边界同样拒绝)
+        // 缺 params 信封:参数错误(与 宿主 serde 边界同样拒绝)
         let error = forward(&db, spec_of("ui.db_mysql_connect"), &json!({}))
             .await
             .expect_err("缺 params");
@@ -872,7 +872,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn broker_kind_is_allowlisted_with_the_tauri_wording() {
+    async fn broker_kind_is_allowlisted_with_the_expected_wording() {
         let (db, dir) = runtime_in_temp("broker");
         for kind in ["kafka", "nsq"] {
             // 白名单内的 kind:走到 Go sidecar(假 sidecar 不认识 broker.*,回 method

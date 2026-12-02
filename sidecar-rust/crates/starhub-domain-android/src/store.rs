@@ -1,7 +1,6 @@
-//! 回放帧持久化 seam(从 `src-tauri/src/android/mod.rs::record_frame` 的 SQLite
-//! 写入部分抽出)。
+//! 回放帧持久化 seam。
 //!
-//! Tauri 实现为 `android_replay_frames` 表;sidecar 实现为 JSON 文件。
+//! 宿主实现为 `android_replay_frames` 表;sidecar 实现为 JSON 文件。
 
 use crate::BoxFuture;
 

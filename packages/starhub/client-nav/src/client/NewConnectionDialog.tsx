@@ -6,15 +6,15 @@
  * 留空的密码/私钥字段不随更新提交(后端 merge 语义下保持原值),并多一个
  * 两步确认的删除入口。浏览器预览(无宿主桥)只展示提示、禁用提交。
  *
- * SSH 认证三档与 Vue 版 SshConnectionForm.vue 对齐:password / key / mfa。
+ * SSH 认证三档:password / key / mfa。
  * mfa 档写 `authMode:'mfa'` + `mfaEnabled:true` + `mfaPassword`(MFA 主密码,
- * 连接时另弹 TOTP 键盘交互;后端契约见 src-tauri/src/ssh/mod.rs 的
+ * 连接时另弹 TOTP 键盘交互;后端契约见 `starhub-domain-ssh` 的
  * `SshConfig.kb_interactive` 与 src/services/ssh.ts 的 buildAuth/buildConfig)。
  *
  * 「测试连接」直连后端 test 命令(ssh 用 test_ssh_connection,db 用
  * db_<type>_test,docker 用 docker_test,kafka/nsq 用 broker_test),显示
  * 测试中/成功/失败原因;ssh 测试期间订阅 kb-interactive(内联验证码输入)
- * 与 hostkey-confirm(自动接受、不持久化)事件,与 Vue 版 onTestConnection 一致。
+ * 与 hostkey-confirm(自动接受、不持久化)事件。
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { IconCloseOutlineMedium, IconLoadingOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -423,7 +423,7 @@ export function NewConnectionDialog({ asset, initialKind = 'ssh', onClose, onSav
   }
 
   /**
-   * 测试连接(与 Vue 版 onTestConnection 一致):ssh 走 test_ssh_connection
+   * 测试连接:ssh 走 test_ssh_connection
    * 并订阅本次 testSessionId 的 kb-interactive(内联验证码输入)与
    * hostkey-confirm(自动接受、不持久化)事件;编辑模式密钥字段留空表示
    * 「保持不变」,后端没有可测的凭据,直接提示先输入。
@@ -476,7 +476,7 @@ export function NewConnectionDialog({ asset, initialKind = 'ssh', onClose, onSav
           },
         )
         if (signal.aborted) return
-        // 测试连接自动接受 host key(不持久化),与 Vue 版一致
+        // 测试连接自动接受 host key(不持久化)
         unlistenHostkey = await tauriListen(`ssh:hostkey-confirm:${testSessionId}`, () => {
           void tauriInvoke('ssh_hostkey_response', { id: testSessionId, allowed: true, persist: false }, signal)
             .catch((error: unknown) => {
@@ -562,7 +562,7 @@ export function NewConnectionDialog({ asset, initialKind = 'ssh', onClose, onSav
           </button>
         </div>
         {preview && (
-          <div className={s.hint}>浏览器预览模式:没有 StarHub 桌面端后端(Tauri IPC),请在桌面应用中管理连接。</div>
+          <div className={s.hint}>浏览器预览模式:没有 StarHub 宿主后端,请在桌面应用中管理连接。</div>
         )}
         <fieldset className={s.formGrid} disabled={busy} onChange={() => {
           if (testStatus !== 'idle') setTestStatus('idle')

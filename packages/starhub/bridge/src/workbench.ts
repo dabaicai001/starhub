@@ -1,15 +1,12 @@
 /**
- * Workbench API: the HTTP/SSE seat that replaces the Tauri IPC bridge for the
- * standalone React workbench (去 Tauri 化 M1;StarHub-local package).
+ * Workbench API: the HTTP/SSE seat of the standalone React workbench
+ * (StarHub-local package).
  *
- * The React workbench (`apps/starhub-window`, served by `starhub-host-static`
- * under `/starhub-react/`) used to call `window.__TAURI_INTERNALS__.invoke`
- * and listen on Tauri events. In the standalone composition there is no Tauri
- * shell, so the same two faces ride the bridge's own routes:
+ * The React workbench (`apps/starhub-workbench`, served by `starhub-host-static`
+ * under `/starhub-react/`) calls the bridge's own routes instead of any host IPC:
  *
  * - `POST /starhub/api/invoke` `{cmd, args}` → `{ok:true,result}` /
- *   `{ok:false,error}`; `cmd` is a sidecar method name (the Tauri command
- *   names mirror the sidecar method names for the domains that moved).
+ *   `{ok:false,error}`; `cmd` is a sidecar method name.
  * - `GET /starhub/api/events` — Server-Sent Events stream carrying every
  *   sidecar notification under its original event name (`ssh:exec-done`,
  *   `sftp://transfer-progress`, `starhub://open-asset`, …), so a workbench
@@ -19,7 +16,7 @@
  * trustedHosts policy), so the workbench reuses the host page's session
  * without extra authorization plumbing. Commands the sidecar does not
  * implement answer `{ok:false,error}` — the workbench renders its
- * preview/error state, the same degradation a missing Tauri IPC produced.
+ * preview/error state.
  *
  * @module @deepseek-ai/dsh-starhub-bridge/workbench
  */
@@ -37,11 +34,12 @@ export const INVOKE_ROUTE = `${WORKBENCH_API_PREFIX}/invoke`
 export const EVENTS_ROUTE = `${WORKBENCH_API_PREFIX}/events`
 
 /**
- * Method prefix for the sidecar's UI plane (M2).
+ * Method prefix for the sidecar's UI plane.
  *
- * The workbench speaks the retired Tauri command names; the sidecar registers
- * them under `ui.<command>` so the UI plane can never collide with the model
- * tool surface (same resource, different parameters — e.g. `sftp_list`).
+ * The workbench speaks the command names it has always used; the sidecar
+ * registers them under `ui.<command>` so the UI plane can never collide with
+ * the model tool surface (same resource, different parameters — e.g.
+ * `sftp_list`).
  */
 export const UI_METHOD_PREFIX = 'ui.'
 

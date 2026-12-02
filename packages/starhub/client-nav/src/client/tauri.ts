@@ -1,7 +1,7 @@
 /**
- * StarHub client-nav 的宿主桥 IPC seam(去 Tauri 化 M2)。
+ * StarHub client-nav 的宿主桥 IPC seam。
  *
- * 桌面端不再是 Tauri 壳:React 工作台由 `starhub-bridge` 插件经同源 HTTP
+ * React 工作台由 `starhub-bridge` 插件经同源 HTTP
  * 服务暴露同一套命令面——
  * - `POST /starhub/api/invoke`,body `{cmd, args}`,返回
  *   `{ok:true,result}` / `{ok:false,error}`(bridge 把 cmd 加成 `ui.<cmd>`
@@ -11,7 +11,7 @@
  *
  * 本文件是这一切换点,导出名与签名一个都没改,所以工作台全部 113 个调用点
  * 零改动:浏览器预览(无宿主可达)时 invoke reject、listen 退化为 no-op,
- * 与旧 Tauri internals 缺失时的降级语义一致。
+ * 与宿主 IPC 缺失时的降级语义一致。
  */
 
 /** `POST /starhub/api/invoke` 的响应信封(bridge 插件契约)。 */
@@ -26,7 +26,7 @@ const INVOKE_URL = '/starhub/api/invoke'
 const EVENTS_URL = '/starhub/api/events'
 
 /**
- * 调一条宿主桥命令(旧 Tauri IPC 的替换,签名不变)。
+ * 调一条宿主桥命令(签名不变)。
  * @param cmd - 命令名(bridge 会加 `ui.` 前缀打给 sidecar)。
  * @param args - 命令参数(camelCase 键);缺省时请求体不带 args 键。
  * @param signal - 放弃等待 HTTP 响应；sidecar 可能仍在处理命令。
@@ -132,7 +132,7 @@ export function starhubPageLabelPrefix(key: string): string {
 }
 
 /**
- * 壳内工作台页宿主(去 Tauri 化 M2 第 6 步):装了宿主就把「开新窗口」改为
+ * 壳内工作台页宿主:装了宿主就把「开新窗口」改为
  * 「开主壳内的面板页」(见 `workbench-panel.ts` / `StarHubWorkbenchPanel.tsx`);
  * 没装(浏览器预览 / 单测)时保持 `window.open` 的老行为。
  * 由 client-nav 的 apply 经 `installWorkbenchPageHost` 安装、`ctx.effect`

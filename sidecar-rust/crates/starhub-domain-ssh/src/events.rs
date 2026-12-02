@@ -4,10 +4,10 @@
 //! host-agnostic; two host capabilities are injected instead of imported:
 //!
 //! - [`EventSink`] receives the domain's event stream (`ssh:data`,
-//!   `ssh:close`, `ssh:exec-done`, `sftp://transfer-*`, …). The Tauri shell
-//!   implements it over `tauri::Emitter`; the sidecar implements it as
+//!   `ssh:close`, `ssh:exec-done`, `sftp://transfer-*`, …). The host
+//!   implements it over `宿主::Emitter`; the sidecar implements it as
 //!   JSON-RPC notifications.
-//! - [`KnownHostsStore`] persists the TOFU host-key policy. The Tauri shell
+//! - [`KnownHostsStore`] persists the TOFU host-key policy. The host
 //!   implements it over the SQLite `known_hosts` table; the sidecar
 //!   implements it over its own durable store.
 //!
@@ -31,7 +31,7 @@ pub trait EventSink: Send + Sync {
 
 /// Ergonomic generic emit for `Serialize` payloads.
 ///
-/// Keeps the domain call sites one word away from the old `tauri::Emitter`
+/// Keeps the domain call sites one word away from the old `宿主::Emitter`
 /// shape (`app.emit(name, value)` → `app.emit_ser(name, value)`); a
 /// serialization failure degrades to `null` rather than losing the event.
 pub trait EventSinkExt {

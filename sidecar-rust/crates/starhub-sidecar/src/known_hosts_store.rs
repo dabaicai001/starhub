@@ -1,6 +1,6 @@
 //! sidecar 的 TOFU 主机密钥存储(设计 §六:SQLite known_hosts → sidecar 自有存储)。
 //!
-//! 形状与 Tauri 侧 `known_hosts` 表逐列对应,§六/R7 的一次性导入就是
+//! 形状与 宿主侧 `known_hosts` 表逐列对应,§六/R7 的一次性导入就是
 //! `SELECT * FROM known_hosts` → 本 JSON 的直排:
 //!
 //! ```json

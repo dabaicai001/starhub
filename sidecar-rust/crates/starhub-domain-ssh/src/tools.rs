@@ -1,12 +1,12 @@
-//! SSH/SFTP 域工具执行体(去 Tauri 化 M1 的唯一事实源)。
+//! SSH/SFTP 域工具执行体。
 //!
-//! 从 `src-tauri/src/harness/domain.rs` 的 SSH/SFTP 执行器与 sidecar 的
+//! 从既有契约 的 SSH/SFTP 执行器与 sidecar 的
 //! `runtime.rs` 合并而来:两边原本是同一份代码的两份拷贝,现在收敛成一组
 //! **自由函数 + 依赖注入**——
 //!
-//! - [`AssetSource`]:资产 id → SSH 连接配置(Tauri 侧 = SQLite + Keyring,
+//! - [`AssetSource`]:资产 id → SSH 连接配置(宿主侧 = SQLite + Keyring,
 //!   sidecar 侧 = assets.json + 密钥存储);
-//! - [`ExecTracker`]:在途 exec 的 exec_id 登记(Tauri 侧 = 桥的
+//! - [`ExecTracker`]:在途 exec 的 exec_id 登记(宿主侧 = 桥的
 //!   `inflight_tools`,停止生成时 `drain()` 中断;sidecar 侧 = 自有 map,
 //!   经 `starhub/exec.abort` 通知中断);
 //! - [`ToolContext`]:把 manager / transfers / assets / sink / tracker 打包,

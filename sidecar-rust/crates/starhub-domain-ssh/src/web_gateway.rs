@@ -1082,7 +1082,7 @@ fn rewrite_html(html: &str, scheme: &str, hostport: &str) -> String {
 /// 桥接脚本:注入到每个代理 HTML 页面,在页面内部完成外层(跨源)做不到的事——
 /// _blank/中键/Ctrl 点击拦截、右键菜单、导航上报,统一 postMessage 给外层
 /// WebBrowserView;同时接收外层的 back/forward/reload 命令。
-/// 桌面应用源(tauri.localhost)与网关源(127.0.0.1:port)跨源,外层碰不到
+/// 桌面应用源(宿主.localhost)与网关源(127.0.0.1:port)跨源,外层碰不到
 /// iframe 的 document,只能靠注入脚本 + postMessage 通信。
 const BRIDGE_SCRIPT: &str = r#"<script>(function(){
 if(window.__starhubBridge)return;window.__starhubBridge=true;

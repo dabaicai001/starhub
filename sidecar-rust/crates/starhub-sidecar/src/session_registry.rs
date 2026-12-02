@@ -1,5 +1,5 @@
 //! 会话注册表(StarHub × dsh 联动,契约 §2.1 / §4 ssh_attach/ssh_detach)——
-//! 从 `src-tauri/src/registry.rs` 平移(去 Tauri 化 M1,纯逻辑零改动)。
+//! 实现。
 //!
 //! 维护「assetId → 附着条目」视图:条目记录复用的 SSH sessionId、附着引用
 //! 计数与附着方清单(attachedBy)。SshManager 仍是 session 实体唯一所有者,

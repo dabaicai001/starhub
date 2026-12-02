@@ -6,18 +6,18 @@
 
 StarHub 是 DevOps 桌面应用,单一窗口整合:数据库客户端(MySQL / PostgreSQL / SQLite / Redis / ClickHouse / SQL Server / Elasticsearch)、SSH 终端、SFTP、Docker 面板、Android 真机、AI 助手。
 
-**StarHub 不是桌面项目,是上游 DeepSeek Harness Electron 壳的外部插件集**:桌面壳、品牌/签名/更新栈都是上游的,StarHub 交付「插件 + 两个 sidecar 子进程 + 静态资产」三件套。去 Tauri 化(M1–M4)已把原来的 Tauri 壳整体退役,详见 `docs/去Tauri化-M1..M4-*.md` 四份清单。
+**StarHub 不是桌面项目,是上游 DeepSeek Harness Electron 壳的外部插件集**:桌面壳、品牌/签名/更新栈都是上游的,StarHub 交付「插件 + 两个 sidecar 子进程 + 静态资产」三件套。
 
 | 项 | 值 |
 |---|---|
 | 仓库 | https://github.com/dabaicai001/starhub |
 | 主分支 | `main` |
 | 协议 | MIT |
-| 当前版本 | v0.152.5(内置 AI 用户画像升级到 0.5.0：设置页新增「从历史对话初始化」，读取本 Profile 的历史会话总结稳定特征并写入画像（已有条目与锁定条目不被覆盖），带「读取历史会话 → 总结用户特征」两阶段进度条、可随时取消；模型不可用或调用失败会明确提示，不再静默显示为新增 0 条。) |
+| 当前版本 | v0.153.0(数据访问闸门（新插件 `starhub-data-access-guard`）：AI 未经用户在会话中显式 @ 引用的终端/数据库资产，不得调用 `ssh_*` / `sftp_*` / `db_*` / `redis_*` / `es_*` 数据工具。默认硬拒绝（`deny`），可在「设置 → 插件 → StarHub 数据访问闸门」改为 `ask`（弹审批卡）或关闭；判定事实来自 sidecar 的会话→资产绑定（新增只读方法 `starhub/session.binding`），与工具执行点解析目标资产同源，子代理沿父链继承。工具描述统一补了一句「未显式 @ 引用会被拒绝」的前置条件。) |
 
 ## 架构一句话
 
-三层进程:**上游 Electron 壳** 跑 dsh Host(Node)进程 → Host 里的 **starhub-bridge 插件** spawn 两个 sidecar:**Rust sidecar(`sidecar-rust/`,ssh/sftp/android/browser 契约层 + 直播帧枢纽)** 与 **Go Sidecar(`sidecar/`,数据库/中间件适配)**,均经 stdio 换行分帧 JSON-RPC 通话 → **前端**是 DSH 主壳 + StarHub React 工作台(`packages/starhub/client-nav` 的客户端半边 + `apps/starhub-workbench` 的独立资产入口)。上游(v0.143.0 起)只按官方 npm 包消费,仓库内不再 vendored。
+三层进程:**上游 Electron 壳** 跑 dsh Host(Node)进程 → Host 里的 **starhub-bridge 插件** spawn 两个 sidecar:**Rust sidecar(`sidecar-rust/`,ssh/sftp/android 契约层 + 直播帧枢纽)** 与 **Go Sidecar(`sidecar/`,数据库/中间件适配)**,均经 stdio 换行分帧 JSON-RPC 通话 → **前端**是 DSH 主壳 + StarHub React 工作台(`packages/starhub/client-nav` 的客户端半边 + `apps/starhub-workbench` 的独立资产入口)。
 
 ## 目录结构
 
@@ -28,7 +28,7 @@ starhub/
 │       ├── starhub-sidecar      # 二进制 + stdio JSON-RPC 方法面(模型面 + ui.* 面)
 │       ├── starhub-live         # 直播/接管帧枢纽(M3):本地 WS + Android 帧源
 │       ├── starhub-contract     # 领域事件 schema + 模型可读能力文本
-│       └── starhub-domain-{ssh,db,android,browser}
+│       └── starhub-domain-{ssh,db,android}
 │
 ├── sidecar/                 # Go 1.25 Sidecar — 数据库/中间件代理
 │   ├── main.go               # stdio JSON-RPC server 入口
@@ -37,19 +37,19 @@ starhub/
 │   ├── pool/  rpc/           # 连接池 / JSON-RPC 协议
 │   └── bin/                  # 构建输出 starhub-sidecar[.exe]
 │
-├── packages/                # StarHub 自有 workspace(P1 起;P1 详情见 docs/P1-独立构建迁移记录.md)
-│   ├── starhub/             # 发布组合的 9 个自有插件:approval-bridge / bridge / client-nav /
-│   │                        # domain-events / host-static / live-context /
+├── packages/                # StarHub 自有 workspace(源码根;官方 @deepseek-ai/dsh-* 从 node_modules 解析)
+│   ├── starhub/             # 发布组合的 10 个自有插件:approval-bridge / bridge / client-nav /
+│   │                        # data-access-guard / domain-events / host-static / live-context /
 │   │                        # session-registry / tool-context / tools
 │   └── shims/client-runtime # @deepseek-ai/dsh-client-runtime 兼容垫片(上游已删该包,整体是 StarHub 的)
 │
 ├── apps/starhub-workbench/  # React 工作台独立资产入口(Vite,产物 dist-starhub-react/,base=/starhub-react/)
 ├── profiles/starhub-desktop # profile 组合模板(cordis.patch.yml;bundle 的行 id 以它为准)
 ├── pnpm-workspace.yaml      # StarHub 自己的工作区(packages/*/*、apps/*)
-├── .npmrc                   # node-linker=hoisted(声明文件可移植性,见 docs/P1 迁移记录)
+├── .npmrc                   # node-linker=hoisted(声明文件可移植性)
 ├── tsconfig.{base,base.client,host,client}.json  # 两个编译聚合面,官方包从 node_modules 解析
 │
-│   # 上游 DeepSeek Harness 不在仓库里了(v0.143.0 起):宿主运行时、客户端包、cordis 全部
+│   # 上游 DeepSeek Harness 不随仓库交付:宿主运行时、客户端包、cordis 全部
 │   # 按官方已发布 npm 包消费(@deepseek-ai/dsh@0.2.2-rc.3 是根 devDependency)。
 │
 ├── scripts/
@@ -67,7 +67,7 @@ starhub/
 │
 ├── dist-starhub-react/      # React 工作台产物(gitignore)
 ├── dist-plugin/             # 纯插件 bundle 组装产物(gitignore;plugin:bundle 产出,--pack 另出 .tgz)
-├── docs/                    # 技术方案 / 设计系统 / 踩坑记录 / 已知坑索引 / 去Tauri化 M1-M4 清单 / P0-P3 迁移记录
+├── docs/                    # 技术方案 / 设计系统 / 踩坑记录 / 已知坑索引 / 发布适配清单
 ├── test-sftp/               # SSH/SFTP stub + 桥兼容验收脚本
 └── tests/                   # node --test 单测(utils、AI 上下文/滚动/记忆、SSH prompt/cwd/后台任务、bundle 组装、workflow YAML)
 ```
@@ -110,8 +110,7 @@ npm run verify:ai-cancel     # 「停止生成」真链路验收:运行中关闭
 npm run version              # 版本号同步(见下)
 ```
 
-> 品牌 Electron 安装包(exe)与自建 `dsh-runtime/`、`provision-dsh.mjs`、`smoke-dsh-desktop.mjs`
-> 已在 v0.143.0 退役:发布物只有插件 tarball,安装路径 = 官方 DSH + 装插件。
+> 发布物只有插件 tarball 与 npm 包,安装路径 = 官方 DSH + 装插件。
 
 ## 开发约定
 
@@ -125,7 +124,7 @@ npm run version              # 版本号同步(见下)
 
 1. **改完立即 commit + push**:工作区不允许长期挂未提交改动;不把自己的改动和用户已有的未提交改动塞进同一个 commit(diff 不干净时只 commit 自己审过的部分,其余明确告知用户)。
 2. **代码或构建链改动必须升版**,纯文档改动(docs/、README 正文、注释)免升版。判断标准:会不会改变打包产物或用户可感知行为?不会 → 免升版;拿不准 → 升。
-3. **升版同步四处**(M4 退役 src-tauri 之后从七处降下来):`package.json`、`CHANGELOG.md`、`AGENTS.md`(本节「当前版本」)、`README.md`(版本 badge)。`npm run version` 一键搞定。
+3. **升版同步四处**:`package.json`、`CHANGELOG.md`、`AGENTS.md`(本节「当前版本」)、`README.md`(版本 badge)。`npm run version` 一键搞定。
 4. **版本号规则**:主版本 = 架构不兼容变更;次版本 = 新功能;修订版 = bug 修复 / 小改进 / 构建脚本调整。
 5. **CHANGELOG**:改动在 `[未发布]` 下补条目,发布时移到 `[x.y.z] - YYYY-MM-DD` 下。
 6. **tag 与 Release**:`release.yml` 由 `v*.*.*` tag 触发;一次 push 最多触发 3 个 tag,超出静默丢弃;多版本只在最后推最新 tag,单个推(`git tag vX.Y.Z && git push origin vX.Y.Z`);纯文档修订版不打 tag。
@@ -142,7 +141,7 @@ npm run version              # 版本号同步(见下)
 
 ## 文档维护(强制)
 
-架构级变更必须同步:`docs/技术方案.md`、`docs/架构图.html`、`CHANGELOG.md`、本文件。已知坑沉淀到 `docs/踩坑记录.md`,主题索引在 `docs/已知坑索引.md`。
+架构级变更必须同步:`docs/技术方案.md`、`CHANGELOG.md`、本文件。已知坑沉淀到 `docs/踩坑记录.md`,主题索引在 `docs/已知坑索引.md`。
 
 ## 协作 Tips
 
@@ -153,4 +152,4 @@ npm run version              # 版本号同步(见下)
 
 ---
 
-*最后更新: 2026-12-01 (v0.152.5)*
+*最后更新: 2026-12-02 (v0.153.0)*

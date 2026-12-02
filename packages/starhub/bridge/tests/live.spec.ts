@@ -1,6 +1,6 @@
 /**
  * Live/takeover frame channel relay: the WebSocket seat between the dsh GUI
- * panel and the sidecar's local frame server (去 Tauri 化 M3).
+ * panel and the sidecar's local frame server.
  *
  * The assertions pin the relay's decisions (route shape, query parsing, channel
  * whitelist, handshake outcome) against fakes; the byte pipe itself is exercised

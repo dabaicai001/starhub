@@ -1,12 +1,9 @@
-//! UI 方法面:AI 模型密钥(去 Tauri 化 M2 落地的 `ui.*_ai_model_api_key` 三方法)。
+//! UI 方法面:AI 模型密钥。
 //!
-//! 原本与「AI 浏览器」设置同住一个模块;M4 定稿把 AI 浏览器整体删除(上游 dsh
-//! 原生提供 browser-use)之后,引擎与 Jev 配置那半边随 `starhub-domain-browser`
-//! 一起退役,剩下的是这三个**与具体域无关**的密钥方法——按 id 寻址
-//! (`ai-model:<id>`),谁都能用,因此单独成模块。
+//! 这三个**与具体域无关**的密钥方法按 id 寻址(`ai-model:<id>`),谁都能用,
+//! 因此单独成模块。
 //!
-//! Tauri 版契约见 `src-tauri/src/commands/secret.rs`(壳已退役,契约由这里的
-//! 测试与验收脚本钉住):密钥走 `AssetStore` 的 SecretStore seam,Tauri 侧是系统
+//! 契约由测试与验收脚本钉住:密钥走 `AssetStore` 的 SecretStore seam,宿主侧是系统
 //! Keyring,sidecar 侧是密钥文件 / 内存——同一套 seam,§六 credentials 迁移的
 //! 座席。不存在时报 `no entry found`(工作台据此显示「未设置」),**不存密码**
 //! 进审计。
@@ -25,7 +22,7 @@ fn required_str(params: &Value, key: &str) -> Result<String, RpcError> {
         .ok_or_else(|| RpcError::invalid_params(format!("缺少 {key}")))
 }
 
-/// `ui.get_ai_model_api_key`:读 AI 模型密钥(不存在即硬错误,与 Tauri 版
+/// `ui.get_ai_model_api_key`:读 AI 模型密钥(不存在即硬错误,与 既有契约
 /// `load_ai_model_api_key` 的 "no entry found" 语义一致——工作台据此显示
 /// 「未设置」)。
 pub fn get_ai_model_api_key(assets: &AssetStore, params: &Value) -> Result<Value, RpcError> {

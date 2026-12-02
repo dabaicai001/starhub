@@ -1,12 +1,12 @@
-//! UI 面 D 组的宿主持有状态(去 Tauri 化 M2):设置/审计/告警。
+//! UI 面 D 组的宿主持有状态:设置/审计/告警。
 //!
 //! 与 [`SshRuntime`](crate::runtime::SshRuntime) / [`DbRuntime`](crate::db_runtime::DbRuntime)
 //! 平级:审计日志与告警规则都是低频小数据,JSON 文件承载(不值得引入 SQLite),
-//! 字段与语义以 Tauri 版 SQLite 表为契约。
+//! 字段与语义以 既有契约 SQLite 表为契约。
 //!
 //! `settings` 与 Android 域的 `FileSettingsStore` 指向**同一个文件**:该实现
-//! 无内存缓存(每次读全部 / 写穿透),多实例共存是安全的;UI 面的浏览器引擎 /
-//! Jev 配置也走这一份。
+//! 无内存缓存(每次读全部 / 写穿透),多实例共存是安全的;UI 面的设置
+//! 也走这一份。
 //!
 //! D 组其余部分(android 配置)随下一批接入,届时往本结构加字段即可,主循环的
 //! 装配点不变。
@@ -51,7 +51,7 @@ impl UiRuntime {
         &self.alerts
     }
 
-    /// 设置存储(浏览器引擎 / Jev 配置;与 Android 域同一份文件)。
+    /// 设置存储(与 Android 域同一份文件)。
     pub fn settings(&self) -> &FileSettingsStore {
         &self.settings
     }
