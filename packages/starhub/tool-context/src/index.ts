@@ -294,8 +294,14 @@ export function apply(ctx: Context, config: Config): void {
   ctx.provide('starhub-turn-target', (agent: Agent, signal?: AbortSignal): TurnTarget | undefined => {
     const active = turnContexts.get(agent)
     if (active === undefined || active.signal.aborted || (signal !== undefined && active.signal !== signal)) return undefined
-    const { assetId, pinTarget, terminalSessionId, database } = active.value
-    if (!pinTarget || !assetId) return undefined
+    const { assetId, pinTarget, terminalSessionId, database, assetType } = active.value
+    if (!assetId) return undefined
+    if (!pinTarget) {
+      // @ 引用了 SSH 资产、但本会话此刻没有已连接的终端页时只有资产级绑定。
+      // 仍然给出目标:sidecar 会回落到该资产的在线连接,画像摘要也据此定位。
+      // 数据库没有「资产级连接」的等价物,必须显式引用(保留原来的硬约束)。
+      return assetType === 'ssh' ? { assetId } : undefined
+    }
     return {
       assetId,
       ...(terminalSessionId === undefined ? {} : { terminalSessionId }),

@@ -150,7 +150,7 @@ const DEFAULT_NAME = '@starhub/dsh-plugin'
 const DEFAULT_OUT = join(repoRoot, 'dist-plugin')
 
 // DSH Loader 按行 ID 挂载插件。两种安装方式声明同一行，Settings 沿用原有命名空间。
-const USER_PROFILE = { name: '@starhub/dsh-user-profile', row: 'starhub-user-profile', version: '0.5.0' }
+const USER_PROFILE = { name: '@starhub/dsh-user-profile', row: 'starhub-user-profile', version: '0.5.1' }
 
 /**
  * DSH 运行时范围(npm `engines.dsh`)。

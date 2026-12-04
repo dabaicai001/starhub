@@ -70,6 +70,28 @@ describe('turn target', () => {
     await step({ agent, turn: 2, signal: new AbortController().signal }, next)
     expect(target(agent)).toEqual({ assetId: 'a1', terminalSessionId: 'a1__second' })
   })
+
+  it('keeps an asset-level SSH reference without a pinned terminal, and no DB equivalent', async () => {
+    type Target = { assetId: string; terminalSessionId?: string; database?: string }
+    type Step = (payload: { agent: Agent; turn: number; signal: AbortSignal }, next: () => Promise<PreStepDecision>) => Promise<PreStepDecision>
+    let step!: Step
+    let target!: (agent: Agent) => Target | undefined
+    const bindings: Record<string, string> = {
+      ssh: entry({ subcategory: 'terminal', assetId: 'a1', assetType: 'ssh' }),
+      db: entry({ subcategory: 'database', assetId: 'd1', assetType: 'db', dbType: 'mysql' }),
+    }
+    apply({
+      on: (_event: string, listener: Step) => { step = listener },
+      provide: (_name: string, read: (agent: Agent) => Target | undefined) => { target = read },
+    } as unknown as Context, makeConfig({ bindings }))
+    const next = async (): Promise<PreStepDecision> => ({ kind: 'enter', messages: [] })
+    const ssh = { session: { id: 'ssh' } } as unknown as Agent
+    await step({ agent: ssh, turn: 1, signal: new AbortController().signal }, next)
+    expect(target(ssh)).toEqual({ assetId: 'a1' })
+    const db = { session: { id: 'db' } } as unknown as Agent
+    await step({ agent: db, turn: 1, signal: new AbortController().signal }, next)
+    expect(target(db)).toBeUndefined()
+  })
 })
 
 describe('readToolContextFor', () => {
