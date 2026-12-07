@@ -65,6 +65,13 @@ jobs:
         # npm ci 只装根 devDependencies,装不到 workspace 包的依赖。
         run: pnpm install --frozen-lockfile
 
+      - name: Verify lockfile tarball integrity
+        # pnpm 10 给 URL 依赖写 lockfile 时不写 integrity(pnpm 11+ 会补),而 pnpm 11+
+        # 的供应链校验直接拒绝缺 integrity 的条目(ERR_PNPM_MISSING_TARBALL_INTEGRITY)。
+        # CI 钉的正好是 10.15.0,不设这道门就只有 Linux/macOS 上换了新版 pnpm 的人踩。
+        # 来历见 docs/踩坑记录.md #84。
+        run: npm run verify:lockfile
+
       - name: Validate workflow YAML
         # 工作流文件本身非法时 GitHub 一个 job 都不起、秒级 failure,后面所有步骤
         # 根本不会跑——所以这道门拦在最早、最便宜的地方(贡献者本地跑同一条

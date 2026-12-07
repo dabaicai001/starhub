@@ -9,6 +9,20 @@
 
 ---
 
+## [0.153.2] - 2026-12-07
+
+### 修复
+
+- Linux/macOS 上装不上:根 `pnpm-lock.yaml` 里 AI 用户画像(`@starhub/dsh-user-profile` 0.5.1)的 release tarball 依赖原先只有 `tarball`、没有 `integrity`——pnpm 10.15.0 就写这种条目,而 pnpm 11+ 的供应链校验会整棵树拒绝(`ERR_PNPM_MISSING_TARBALL_INTEGRITY`,连非 frozen 的 `pnpm install` 也拒)。补上取自 GitHub release 资产的真实 sha512(与 pnpm 12 独立算出的值一致),`pnpm install --frozen-lockfile` 在 10.15.0 与 12.26 上都过。
+
+### 变更
+
+- 新增 `npm run verify:lockfile`(`scripts/check-lockfile-integrity.mjs`):扫 `pnpm-lock.yaml`,任何 tarball 依赖缺 `integrity` 立即失败并打印「下载 → sha512 → base64」的补法;CI 与发版链各加一道门,避免这类「pnpm 10 下完全静默、换新 pnpm 才炸」的缺陷混进发布物。
+
+### 文档
+
+- README:开发前置钉死 pnpm 10.15.0;安装章节补 `ERR_PNPM_MISSING_TARBALL_INTEGRITY` 的两条用户侧修法(profile 目录里 `pnpm clean --lockfile && pnpm install`,或挪走 `pnpm-lock.yaml` 重试),并说明 DSH 插件页反复重试无效的原因(失败会还原 `pnpm-lock.yaml`)。
+
 ## [0.153.1] - 2026-12-04
 
 ### 修复

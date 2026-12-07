@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.153.1-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.153.2-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,9 +59,10 @@
 
 ## 当前版本
 
-### v0.153.1 (2026-12-04)
-- 🐛 SSH 服务器摘要（`~/.starhub/server-profile.json`）不再「@ 了、引用了却完全没记录」：画像插件升级到 0.5.1，模型因 `max-tokens` 被截断时保留已返回的 JSON，摘要预算 1800→4000 token；`parseChanges` 折叠换行、忽略未知字段、长度上限与 8 KiB 文档对齐；读 / 模型 / 写各自超时（8s / 90s / 8s）；写回时按资产重新挑选在线连接；后台任一步失败在宿主控制台留 `[starhub-user-profile] SSH summary:` 告警，不再静默丢弃。
-- 🐛 `@` 引用 SSH 资产但本会话没有已连接终端时，回合目标按资产回落（`assetId`，不带终端 id）：sidecar 与画像摘要都能定位该资产的在线连接；数据库资产仍要求显式引用。
+### v0.153.2 (2026-12-07)
+- 🐛 Linux/macOS 上装不上:根 `pnpm-lock.yaml` 里 AI 用户画像(`@starhub/dsh-user-profile` 0.5.1)的 release tarball 依赖原先只有 `tarball`、没有 `integrity`——pnpm 10.15.0 就写这种条目,而 pnpm 11+ 的供应链校验会整棵树拒绝(`ERR_PNPM_MISSING_TARBALL_INTEGRITY`,连非 frozen 的 `pnpm install` 也拒)。补上取自 GitHub release 资产的真实 sha512(与 pnpm 12 独立算出的值一致),`pnpm install --frozen-lockfile` 在 10.15.0 与 12.26 上都过。
+- 🔧 新增 `npm run verify:lockfile`(`scripts/check-lockfile-integrity.mjs`):扫 `pnpm-lock.yaml`,任何 tarball 依赖缺 `integrity` 立即失败并打印「下载 → sha512 → base64」的补法;CI 与发版链各加一道门,避免这类「pnpm 10 下完全静默、换新 pnpm 才炸」的缺陷混进发布物。
+- 📝 README:开发前置钉死 pnpm 10.15.0;安装章节补 `ERR_PNPM_MISSING_TARBALL_INTEGRITY` 的两条用户侧修法(profile 目录里 `pnpm clean --lockfile && pnpm install`,或挪走 `pnpm-lock.yaml` 重试),并说明 DSH 插件页反复重试无效的原因(失败会还原 `pnpm-lock.yaml`)。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 
@@ -83,12 +84,19 @@ StarHub 三端安装包自带 **AI 用户画像**。在 DSH 0.2.2-rc.3 或更新
 
 如果 Windows x64 的对应版本已发布到 npm，也可以输入 `@starhub/dsh-plugin@<版本>`。DSH 0.2.2+ 上，通过注册表安装的包支持在插件页原地更新，通过 `.tgz` 安装时使用卸载重装。
 
+> **装不上,报 `ERR_PNPM_MISSING_TARBALL_INTEGRITY`?** 这是**安装机上的 pnpm ≥ 11** 在用新的供应链校验拒绝 profile 里那份「pnpm 10 写下、tarball 条目没有 `integrity`」的 `pnpm-lock.yaml`,与插件包本身无关(同一份 lockfile 在 pnpm 10 上一切正常)。进 profile 目录(含 `package.json` / `pnpm-lock.yaml`,通常在 `~/.dsh/profiles/<名字>`)后二选一:
+>
+> - 能连 GitHub:`pnpm clean --lockfile && pnpm install`(条目会补上 integrity),再回插件页重试;
+> - 连不上:把 `pnpm-lock.yaml` 挪走再重试(DSH 在没有 lockfile 时用 `pnpm install --config.lockfile=false`)。
+>
+> 别指望在插件页反复重试:DSH 安装失败会把 `package.json` 和 `pnpm-lock.yaml` 原样还原,那条缺 integrity 的记录会被还回来。
+
 > **不再提供 StarHub 品牌的 Electron 安装包(.exe)**(v0.143.0 起)。桌面壳、签名与更新栈归上游,
 > StarHub 只交付「插件 + 两个 sidecar 子进程 + 静态资产」，发布物是插件 tarball / npm 包，安装路径 = 官方 DSH + 装插件。
 
 ## 开发
 
-前置:Node 24.9+、Rust 1.96+、Go 1.25+、pnpm 10.15+。Windows 需要 MSVC 构建环境。
+前置:Node 24.9+、Rust 1.96+、Go 1.25+、pnpm **10.15.0**(钉死:根 `pnpm-lock.yaml` 由它生成,10 以后的 pnpm 会用更严的供应链校验重新解读它;见 [踩坑记录 #84](./docs/踩坑记录.md))。Windows 需要 MSVC 构建环境。
 
 ```bash
 git clone https://github.com/dabaicai001/starhub.git
@@ -115,6 +123,7 @@ npm run smoke:plugin-bundle      # 装进一次性 profile,官方宿主跑五条
 | `npm run plugin:bundle` / `plugin:pack` / `plugin:publish` | 组装 / 打 tarball / 发注册表 |
 | `npm run smoke:plugin-bundle` | 官方宿主上的五条断言冒烟 |
 | `npm run verify:bridge-compat` / `verify:ai-cancel` | 真 sidecar ↔ 桥兼容 / AI 取消链路验收 |
+| `npm run verify:lockfile` | 扫 lockfile:tarball 依赖缺 `integrity` 立即失败(pnpm 11+ 会拒绝这种条目) |
 | `npm run version` | 版本号同步(四处) |
 
 ## 文档

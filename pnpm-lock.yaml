@@ -4609,7 +4609,7 @@ packages:
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
   '@starhub/dsh-user-profile@https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.5.1/starhub-dsh-user-profile-0.5.1-linux.tgz':
-    resolution: {tarball: https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.5.1/starhub-dsh-user-profile-0.5.1-linux.tgz}
+    resolution: {integrity: sha512-FiFFqzv+kqm+2YxUsq7jM5LIWqgBnh8bZR25izAtIv3xHfZFfaDGPcAw8zQSCmtHW+VptdtSKGgOFkZoeeXWYQ==, tarball: https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.5.1/starhub-dsh-user-profile-0.5.1-linux.tgz}
     version: 0.5.1
     engines: {dsh: '>=0.2.2-rc.3'}
 

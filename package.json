@@ -1,6 +1,6 @@
 {
   "name": "starhub",
-  "version": "0.153.1",
+  "version": "0.153.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -18,6 +18,7 @@
     "sidecar-rust:test": "node scripts/cargo-sidecar.mjs test",
     "verify:bridge-compat": "tsx test-sftp/verify_bridge_compat.mjs",
     "verify:ai-cancel": "tsx test-sftp/verify_ai_cancel.mjs",
+    "verify:lockfile": "node scripts/check-lockfile-integrity.mjs",
     "test:ssh-bg": "node --test tests/ssh-background-task.test.mjs",
     "test:utils": "node --test tests/utils/crypto.test.mjs tests/utils/ddlGenerator.test.mjs tests/utils/sqlHistory.test.mjs tests/utils/commandGuard.test.mjs tests/utils/sqlTables.test.mjs tests/utils/xshellQuickCommand.test.mjs tests/utils/aiMention.test.mjs tests/utils/aiCompaction.test.mjs",
     "version": "node scripts/bump-version.mjs",

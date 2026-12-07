@@ -92,6 +92,11 @@ jobs:
         # P1/P2 起插件与工作台的依赖都在根 pnpm workspace(官方 @deepseek-ai/dsh-*)。
         run: pnpm install --frozen-lockfile
 
+      - name: Verify lockfile tarball integrity
+        # 发布物能不能装,取决于 lockfile 里 tarball 依赖有没有 integrity:pnpm 10 不写,
+        # pnpm 11+ 会拒绝。发版前先把这条钉住,别把「装不上」的包发出去。
+        run: npm run verify:lockfile
+
       - name: Verify the release version
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
