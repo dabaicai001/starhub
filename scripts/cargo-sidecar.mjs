@@ -11,6 +11,10 @@
  * - Windows:仍然走 .bat(MSVC 加载 + 工具链 PATH 是 Windows 上的刚需);
  * - 其它平台:直接调 cargo,只补 `--manifest-path sidecar-rust/Cargo.toml`。
  *   Linux/macOS 上 cargo 由 rustup 装在 PATH 里,不需要额外准备。
+ * - Linux 的 `build` 一律注入 musl 静态目标(踩坑 #85):gnu 目标会把构建机的
+ *   glibc 焊进二进制(ubuntu-24.04 上就是 GLIBC_2.39,Ubuntu 22.04 起不来),
+ *   musl 静态与 Go sidecar 的 CGO_ENABLED=0 对齐,发布物不绑任何发行版 glibc。
+ *   `test`/`fmt`/`clippy` 仍走宿主目标——测试不进发布物,宿主目标跑得快。
  *
  * 用法(与 .bat 一致):`node scripts/cargo-sidecar.mjs build [--release]`
  */
@@ -28,6 +32,12 @@ if (args.length === 0) {
   process.exit(1)
 }
 
+/** Linux 上 build 的静态目标(与 Go sidecar 的 CGO_ENABLED=0 同等「零 libc 依赖」)。 */
+const MUSL_TARGETS = {
+  x64: 'x86_64-unknown-linux-musl',
+  arm64: 'aarch64-unknown-linux-musl',
+}
+
 let command
 let commandArgs
 
@@ -39,6 +49,23 @@ if (process.platform === 'win32') {
   // 写在前面会报 "unexpected argument '--manifest-path'"。
   command = 'cargo'
   commandArgs = [...args, '--manifest-path', manifest]
+  if (process.platform === 'linux' && args[0] === 'build') {
+    const muslTarget = MUSL_TARGETS[process.arch]
+    if (muslTarget === undefined) {
+      console.error(
+        `cargo-sidecar: Linux ${process.arch} 没有对应的 musl 目标,拒绝静默回退 gnu`
+        + '(那会把构建机的 glibc 重新焊进发布物,见踩坑 #85)')
+      process.exit(1)
+    }
+    // 幂等预装目标(已装时秒回);rustup 不在时只提示,cargo 自己会报准确的错。
+    const probe = spawnSync('rustup', ['target', 'add', muslTarget], { cwd: root, stdio: 'ignore' })
+    if (probe.status !== 0) {
+      console.warn(
+        `cargo-sidecar: rustup target add ${muslTarget} 未成功,继续交给 cargo 报准确错误`
+        + '(ring 的 C 汇编需要 musl-gcc: sudo apt-get install musl-tools)')
+    }
+    commandArgs.push('--target', muslTarget)
+  }
 }
 
 const result = spawnSync(command, commandArgs, { cwd: root, stdio: 'inherit' })

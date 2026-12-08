@@ -43,7 +43,14 @@ import { JsonRpcLineTransport } from '@deepseek-ai/dsh-sdk-protocol'
 import { createBridgePeer, NotificationDispatcher } from '../packages/starhub/bridge/src/compat.ts'
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
-const binary = join(repoRoot, 'sidecar-rust', 'target', 'debug', 'starhub-sidecar-rust.exe')
+const rustName = `starhub-sidecar-rust${process.platform === 'win32' ? '.exe' : ''}`
+// Linux 的 debug 构建落在 musl 目标目录下(cargo-sidecar.mjs 注入 --target,踩坑 #85)。
+const binary = [
+  join(repoRoot, 'sidecar-rust', 'target', 'debug', rustName),
+  join(repoRoot, 'sidecar-rust', 'target',
+    process.arch === 'arm64' ? 'aarch64-unknown-linux-musl' : 'x86_64-unknown-linux-musl',
+    'debug', rustName),
+].find(path => existsSync(path)) ?? join(repoRoot, 'sidecar-rust', 'target', 'debug', rustName)
 const fakeGoFixture = join(repoRoot, 'sidecar-rust', 'crates', 'starhub-domain-db', 'tests', 'fixtures', 'fake-go-sidecar.py')
 
 let passed = 0

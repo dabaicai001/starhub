@@ -10,13 +10,16 @@ permissions:
 
 jobs:
   smoke:
-    name: Smoke released bundle on DSH ${{ matrix.channel }}
-    runs-on: ubuntu-24.04
+    name: Smoke released bundle on DSH ${{ matrix.channel }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         channel: [latest, alpha]
+        # ubuntu-22.04(glibc 2.35)是「发布物绑构建机 glibc」(踩坑 #85)的复发
+        # 哨兵:Rust sidecar 若退回动态链接,每日冒烟会在 22.04 上第一时间红。
+        os: [ubuntu-24.04, ubuntu-22.04]
     steps:
       - uses: actions/checkout@v4
         with:

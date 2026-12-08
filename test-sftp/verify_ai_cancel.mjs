@@ -27,7 +27,15 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const dir = mkdtempSync(join(tmpdir(), 'starhub-cancel-'))
 const localPython = join(root, 'test-sftp', '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
 const python = process.env.PYTHON ?? (existsSync(localPython) ? localPython : 'python')
-const binary = process.argv[2] ?? join(root, 'sidecar-rust', 'target', 'debug', `starhub-sidecar-rust${process.platform === 'win32' ? '.exe' : ''}`)
+const rustName = `starhub-sidecar-rust${process.platform === 'win32' ? '.exe' : ''}`
+// Linux 的 debug 构建落在 musl 目标目录下(cargo-sidecar.mjs 注入 --target,踩坑 #85)。
+const rustDefault = [
+  join(root, 'sidecar-rust', 'target', 'debug', rustName),
+  join(root, 'sidecar-rust', 'target',
+    process.arch === 'arm64' ? 'aarch64-unknown-linux-musl' : 'x86_64-unknown-linux-musl',
+    'debug', rustName),
+].find(path => existsSync(path)) ?? join(root, 'sidecar-rust', 'target', 'debug', rustName)
+const binary = process.argv[2] ?? rustDefault
 const children = []
 const ctx = new Context()
 let transport

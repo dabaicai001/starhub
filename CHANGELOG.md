@@ -9,6 +9,18 @@
 
 ---
 
+## [0.153.3] - 2026-12-08
+
+### 修复
+
+- Ubuntu 22.04 / Debian 12 等低 glibc 发行版装完起不来:Linux 的 Rust sidecar 此前在 ubuntu-24.04(glibc 2.39)runner 上以默认 gnu 目标构建,二进制 verneed 引用 `GLIBC_2.38` / `GLIBC_2.39`,22.04(glibc 2.35)启动即 `version 'GLIBC_2.39' not found`,bridge 的 fail-loud 设计让插件加载整体失败。Linux 构建改为注入 musl 静态目标(`x86_64-unknown-linux-musl`,ARM64 CI 同理走 `aarch64-unknown-linux-musl`),与 Go sidecar 的 `CGO_ENABLED=0` 对齐:两个 sidecar 都零 libc 依赖,发布物不再绑任何发行版的 glibc。
+- 顺手拔掉从未用到的 `aws-lc-sys`:`tokio-rustls` 的默认特性把 `aws_lc_rs`(经 rustls 默认特性,cmake 构建 C 加密库)拉进依赖图,而二进制里实际只用 ring——reqwest 走 ring 兜底、web_gateway 显式指定 ring provider。改为 `default-features = false`(复刻 default 的 logging/tls12 再加 ring)后,`aws-lc-sys` / `aws-lc-rs` / `cmake` / `pkg-config` / `jobserver` 整链移出 `Cargo.lock`(纯删 64 行、零版本变动),也消除了 rustls「双 provider 时 `ClientConfig::builder()` panic、连接 task 静默断流」的隐患(踩坑 #14 的复发条件)。
+
+### 变更
+
+- `scripts/cargo-sidecar.mjs`:Linux 的 `build` 一律注入 musl 目标并幂等预装 rustup target,未知架构拒绝静默回退 gnu;`scripts/build-plugin-bundle.mjs` 缺省只认 musl 目录的 Rust 产物,打包机上的旧 gnu release 没有静默装回的路径。
+- CI:Linux 任务先装 `musl-tools`(ring 的 C 汇编走 musl-gcc);`dsh-compatibility.yml` 每日冒烟加 `ubuntu-22.04` 矩阵,低 glibc 发行版从此每天实测,Rust sidecar 若退回动态链接会在 22.04 上第一时间红。
+
 ## [0.153.2] - 2026-12-07
 
 ### 修复

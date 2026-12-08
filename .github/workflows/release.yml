@@ -233,6 +233,7 @@ jobs:
             runner: ubuntu-24.04
             asset: linux-x64
             cargo_jobs: 4
+            musl_target: x86_64-unknown-linux-musl
           - platform: macOS Apple Silicon
             runner: macos-15
             asset: mac-arm64
@@ -264,6 +265,16 @@ jobs:
         run: |
           rustup toolchain install 1.96.0 --profile minimal
           rustup default 1.96.0
+      - name: Set up Rust musl target
+        # Linux 包的 Rust sidecar 走 musl 静态(踩坑 #85):gnu 二进制在
+        # ubuntu-24.04 上链接出来要求 glibc ≥ 2.39,Ubuntu 22.04 / Debian 12
+        # 装完起不来。ring 的 C 汇编需要 musl-tools 的 musl-gcc;target 本身由
+        # cargo-sidecar.mjs 再兜一道,这里失败点前置。
+        if: matrix.musl_target
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          rustup target add ${{ matrix.musl_target }}
       - name: Verify the release version
         run: |
           version=$(node -p "require('./package.json').version")

@@ -175,6 +175,23 @@ const SIDECAR_NAMES = {
   go: process.platform === 'win32' ? 'starhub-sidecar.exe' : 'starhub-sidecar',
 }
 
+/**
+ * Rust sidecar 在 Linux 上的构建目标目录(cargo-sidecar.mjs 注入 `--target`,
+ * 踩坑 #85):musl 静态让发布物不再绑构建机的 glibc——gnu 二进制在 ubuntu-24.04
+ * runner 上链接出来要求 GLIBC ≥ 2.39,Ubuntu 22.04(glibc 2.35)启动即拒。
+ * macOS / Windows 没有 target 目录,二进制直接在 `target/{release,debug}` 下。
+ */
+const RUST_LINUX_TARGET = process.platform === 'linux'
+  ? (process.arch === 'arm64' ? 'aarch64-unknown-linux-musl' : 'x86_64-unknown-linux-musl')
+  : ''
+
+/** Rust sidecar 的构建目录(release / debug);Linux 时多一层 musl 目标目录。 */
+function rustBuildDir(profile) {
+  return RUST_LINUX_TARGET === ''
+    ? join(repoRoot, 'sidecar-rust', 'target', profile)
+    : join(repoRoot, 'sidecar-rust', 'target', RUST_LINUX_TARGET, profile)
+}
+
 /** StarHub 图标(原创:圆角方形 + 四角星,64×64 视口,无外部引用)。 */
 const ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="StarHub">
   <defs>
@@ -194,7 +211,7 @@ function parseArgs(argv) {
     out: DEFAULT_OUT,
     name: DEFAULT_NAME,
     version: null,
-    sidecarRust: join(repoRoot, 'sidecar-rust', 'target', 'release', SIDECAR_NAMES.rust),
+    sidecarRust: join(rustBuildDir('release'), SIDECAR_NAMES.rust),
     sidecarGo: join(repoRoot, 'sidecar', 'bin', SIDECAR_NAMES.go),
     windowDist: join(repoRoot, 'dist-starhub-react'),
     dryRun: false,
@@ -231,7 +248,7 @@ function usage() {
     '  --out <dir>           产物目录,缺省 dist-plugin。',
     '  --name <pkg>          bundle 包名,缺省 @starhub/dsh-plugin。',
     '  --version <x.y.z>     包版本,缺省取仓库 package.json 版本。',
-    '  --sidecar-rust <path> Rust sidecar 二进制,缺省 target/release(缺失时回退 debug)。',
+    '  --sidecar-rust <path> Rust sidecar 二进制,缺省 Linux 为 musl 目标目录的 release(缺失回退同目录 debug),其余平台 target/release。',
     '  --sidecar-go <path>   Go sidecar 二进制,缺省 sidecar/bin/starhub-sidecar[.exe]。',
     '  --window-dist <dir>   React 工作台 dist,缺省 dist-starhub-react。',
     '  --pack                额外用 npm pack 打出 .tgz(pnpm 安装会把包解进 profile,',
@@ -256,10 +273,14 @@ function loadYamlParser() {
   return null
 }
 
-/** Rust sidecar 的缺省候选:release 缺失时用 debug 构建(开发机常见)。 */
+/**
+ * Rust sidecar 的缺省候选:release 缺失时用 debug 构建(开发机常见)。
+ * Linux 的候选只认 musl 目标目录:打包机上若有旧 gnu release,绝不能静默装回
+ * ——那正是踩坑 #85(发布物绑上构建机 glibc)的复发路径。
+ */
 function resolveRustSidecar(configured) {
   if (existsSync(configured)) return configured
-  const debug = join(repoRoot, 'sidecar-rust', 'target', 'debug', SIDECAR_NAMES.rust)
+  const debug = join(rustBuildDir('debug'), SIDECAR_NAMES.rust)
   return existsSync(debug) ? debug : configured
 }
 
@@ -726,7 +747,7 @@ async function main() {
   console.log(`  客户端     ./client → ${CLIENT_PLUGIN}/lib/client.js`)
   console.log(`  工作台    ${options.windowDist} → host-static/dist(不含 sourcemap)`)
   console.log(`  sidecar   ${basename(rustSidecar)} + ${basename(options.sidecarGo)} → bridge/sidecar/`)
-  console.log(`  平台      ${BUILD_OS}/${BUILD_ARCH}(dsh.bundle.platforms 与 npm os/cpu)`)
+  console.log(`  平台      ${BUILD_OS}/${BUILD_ARCH}${RUST_LINUX_TARGET === '' ? '' : `,Rust sidecar ${RUST_LINUX_TARGET}(静态)`}(dsh.bundle.platforms 与 npm os/cpu)`)
   console.log(`  资产名    starhub-dsh-plugin-${version}-${platformTag()}.tgz`)
   console.log(`  更新      ${assessUpdateEligibility(manifest, `${options.name}@${version}`).updatable
     ? `注册表安装 ${options.name}@${version} 后,DSH 0.2.2+ 插件页可原地更新`

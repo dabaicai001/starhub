@@ -319,10 +319,12 @@ fn tls_connector() -> tokio_rustls::TlsConnector {
         .get_or_init(|| {
             let mut roots = RootCertStore::empty();
             roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-            // 必须显式指定 CryptoProvider:reqwest(rustls-tls → ring)与
-            // tokio-rustls(默认 → aws-lc-rs)在同一 rustls 构建里启用了两个 provider,
-            // ClientConfig::builder() 无法自动抉择会直接 panic;panic 发生在连接 task
-            // 内,TCP 流被静默断开,浏览器表现为「127.0.0.1 未发送任何数据」。
+            // 显式指定 CryptoProvider 并保留:v0.153.3 起整棵树统一 ring(tokio-rustls
+            // 关掉默认的 aws_lc_rs,aws-lc-sys 连同 cmake 构建链整个移出依赖图,见踩坑
+            // #85),单 provider 下 builder() 已能自动抉择;但 provider 选择只在此处
+            // 声明、不随特性组合漂移,才不会复发「双 provider 时 builder() panic、
+            // 连接 task 内 TCP 流被静默断开」的 #14——那时的症状是浏览器
+            // 「127.0.0.1 未发送任何数据」。
             let provider = Arc::new(tokio_rustls::rustls::crypto::ring::default_provider());
             let config = ClientConfig::builder_with_provider(provider)
                 .with_safe_default_protocol_versions()

@@ -13,7 +13,7 @@ StarHub 是 DevOps 桌面应用,单一窗口整合:数据库客户端(MySQL / Po
 | 仓库 | https://github.com/dabaicai001/starhub |
 | 主分支 | `main` |
 | 协议 | MIT |
-| 当前版本 | v0.153.2(Linux/macOS 上装不上:根 `pnpm-lock.yaml` 里 AI 用户画像(`@starhub/dsh-user-profile` 0.5.1)的 release tarball 依赖原先只有 `tarball`、没有 `integrity`——pnpm 10.15.0 就写这种条目,而 pnpm 11+ 的供应链校验会整棵树拒绝(`ERR_PNPM_MISSING_TARBALL_INTEGRITY`,连非 frozen 的 `pnpm install` 也拒)。补上取自 GitHub release 资产的真实 sha512(与 pnpm 12 独立算出的值一致),`pnpm install --frozen-lockfile` 在 10.15.0 与 12.26 上都过。) |
+| 当前版本 | v0.153.3(Ubuntu 22.04 / Debian 12 等低 glibc 发行版装完起不来:Linux 的 Rust sidecar 此前在 ubuntu-24.04(glibc 2.39)runner 上以默认 gnu 目标构建,二进制 verneed 引用 `GLIBC_2.38` / `GLIBC_2.39`,22.04(glibc 2.35)启动即 `version 'GLIBC_2.39' not found`,bridge 的 fail-loud 设计让插件加载整体失败。Linux 构建改为注入 musl 静态目标(`x86_64-unknown-linux-musl`,ARM64 CI 同理走 `aarch64-unknown-linux-musl`),与 Go sidecar 的 `CGO_ENABLED=0` 对齐:两个 sidecar 都零 libc 依赖,发布物不再绑任何发行版的 glibc。) |
 
 ## 架构一句话
 
@@ -79,7 +79,7 @@ StarHub 安装包也随包交付独立仓库 [starhub-user-profile](https://gith
 ## 技术栈速查
 
 - **前端**:React + TypeScript 5(strict)+ Vite 8;xterm.js 6(终端)、CodeMirror 6(SQL)、zmodem.js;单测 Vitest 4(jsdom 用例 per-file pragma)
-- **Rust**:tokio、russh 0.62 + russh-sftp 2、serde、thiserror/anyhow;sidecar-rust 是独立 workspace(零 tauri 依赖,`cargo tree` 不应出现 tauri crate)
+- **Rust**:tokio、russh 0.62 + russh-sftp 2、serde、thiserror/anyhow;sidecar-rust 是独立 workspace(零 tauri 依赖,`cargo tree` 不应出现 tauri crate,也不应出现 aws-lc-sys——Linux musl 静态构建的头号风险点,rustls 树统一 ring,见踩坑 #85)
 - **Go**:go-sql-driver/mysql、jackc/pgx、modernc.org/sqlite(纯 Go)、go-redis、clickhouse-go、go-mssqldb、go-elasticsearch、docker/docker、zerolog
 - **Node**:上游 dsh Host(desktop profile)+ starhub-bridge 插件。**仓库根是 StarHub 自己的 pnpm workspace**(`packages/*/*` + `apps/*`),devDependencies 只有工具链(typescript / tsx / esbuild / vite / js-yaml);每个 StarHub 包按需声明官方 `@deepseek-ai/dsh-*@0.2.2-rc.3`(编译期类型与运行期宿主供给)与 `@deepseek-ai/cordis@~4.1.0` / `@deepseek-ai/schemastery@~3.19.0`。根 `scripts/` 与 `tests/` 只 import node 内置模块。
 
@@ -95,7 +95,7 @@ npm run build:lib:client     # Client 面:client-nav 的 tsc + 自建客户端�
 npm run build:window         # 构建 React 工作台(→ dist-starhub-react/)
 npm run clean:lib            # 清掉上面几步的产物
 npm run sidecar:build        # Go Sidecar(加 :release 为 release 构建)
-npm run sidecar-rust:build   # Rust sidecar(scripts/cargo-sidecar.mjs:Windows 转 .bat 加载 MSVC,其它平台直调 cargo)
+npm run sidecar-rust:build   # Rust sidecar(scripts/cargo-sidecar.mjs:Windows 转 .bat 加载 MSVC,其它平台直调 cargo;Linux build 注入 musl 静态目标)
 
 npm run test:utils           # node --test 纯逻辑套件;其余套件见 package.json scripts
 npm run test:starhub         # StarHub 自有 vitest 套件(插件与工作台 app 的 tests/)
@@ -152,4 +152,4 @@ npm run version              # 版本号同步(见下)
 
 ---
 
-*最后更新: 2026-12-07 (v0.153.2)*
+*最后更新: 2026-12-08 (v0.153.3)*

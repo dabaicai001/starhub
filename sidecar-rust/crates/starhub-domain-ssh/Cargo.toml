@@ -15,7 +15,12 @@ russh-sftp = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["full"] }
-tokio-rustls = { version = "0.26", features = ["ring"] }
+# default-features 必须关:tokio-rustls 0.26 的 default 带 aws_lc_rs,会经 rustls 默认特性
+# 拉进 aws-lc-sys(cmake 构建 C 库)。它只在 musl 静态交叉构建(踩坑 #85,Linux 发布物
+# 自 v0.153.3 起走 x86_64/aarch64-unknown-linux-musl)下是最大风险点,且二进制里
+# 从未真正用到:reqwest 走 ring 兜底,web_gateway 显式指定 ring provider。
+# 这里复刻 default 除 aws_lc_rs 外的部分(logging + tls12)再加 ring。
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "logging", "tls12"] }
 tokio-util = "0.7"
 tracing = "0.1"
 uuid = { version = "1", features = ["v4"] }
