@@ -53,6 +53,15 @@ const binary = [
 ].find(path => existsSync(path)) ?? join(repoRoot, 'sidecar-rust', 'target', 'debug', rustName)
 const fakeGoFixture = join(repoRoot, 'sidecar-rust', 'crates', 'starhub-domain-db', 'tests', 'fixtures', 'fake-go-sidecar.py')
 
+/**
+ * 方法面总数(每一条注册都算一个):模型面 + ui.* + 桥命令。
+ *
+ * 只在这一个常量里维护:v0.153.4 之前四处断言里三处写 205、一处写 207,
+ * 谁加了方法都要改四个数字,结果就是「B 组绿、C/密钥/直播三处红」这种
+ * 与功能无关的假失败(见踩坑 #87)。新增/退役方法时改这一行即可。
+ */
+const EXPECTED_METHOD_COUNT = 207
+
 let passed = 0
 let failed = 0
 
@@ -300,8 +309,8 @@ async function main() {
     // ── 9. UI 面 B 组(交互会话):ui.ssh_* / ui.sftp_*(connId 面) ──
     console.log('\n[9] UI 面 B 组交互会话(ui.ssh_* / ui.sftp_*)')
     const methodSurface = await transport.request('starhub/capabilities', {})
-    check('方法面覆盖 B 组(总数 207)',
-      Array.isArray(methodSurface?.methods) && methodSurface.methods.length === 207
+    check(`方法面覆盖 B 组(总数 ${EXPECTED_METHOD_COUNT})`,
+      Array.isArray(methodSurface?.methods) && methodSurface.methods.length === EXPECTED_METHOD_COUNT
       && methodSurface.methods.includes('ui.ssh_connect') && methodSurface.methods.includes('ui.sftp_start_upload')
       && methodSurface.methods.includes('starhub/session.binding'),
       `${String(methodSurface?.methods?.length)} 个方法`)
@@ -349,7 +358,12 @@ async function main() {
 
     const webWindow = await ui.request('ssh_open_web_window', { sessionId: 'ghost', assetName: 'x' })
       .catch((error) => error.message)
-    check('窗口类动作显式降级(指明 M3)', String(webWindow).includes('M3'), String(webWindow))
+    // 文案以 sidecar 为准(ui_ssh.rs):明确说「不由 StarHub 提供」并把使用者指向
+    // 上游 dsh 的 browser-use —— 断言钉这两个语义,而不是某次改稿的分期编号。
+    check('窗口类动作显式降级(指向上游 dsh browser-use)',
+      String(webWindow).includes('网页访问已不由 StarHub 提供')
+      && String(webWindow).includes('browser-use'),
+      String(webWindow))
 
     const missingId = await ui.request('ssh_write', { data: 'x' }).catch((error) => error.message)
     check('缺 id → 参数错误', String(missingId).includes('缺少 id'), String(missingId))
@@ -408,8 +422,8 @@ async function main() {
     check('白名单内 kind 走 broker.{kind}.{verb}', String(kafka).includes('broker.kafka.overview'), String(kafka))
 
     const methodSurface = await go.transport.request('starhub/capabilities', {})
-    check('方法面覆盖 C 组(总数 205)',
-      Array.isArray(methodSurface?.methods) && methodSurface.methods.length === 205
+    check(`方法面覆盖 C 组(总数 ${EXPECTED_METHOD_COUNT})`,
+      Array.isArray(methodSurface?.methods) && methodSurface.methods.length === EXPECTED_METHOD_COUNT
       && methodSurface.methods.includes('ui.db_mysql_connect')
       && methodSurface.methods.includes('ui.docker_exec_session_read'),
       `${String(methodSurface?.methods?.length)} 个方法`)
@@ -562,8 +576,8 @@ async function main() {
     check('版本号返回明确占位', (await ho.request('plugin:app|version', {})) === '版本归 Electron 壳(M2 占位)')
 
     const hostSurface = await host.transport.request('starhub/capabilities', {})
-    check('方法面覆盖密钥/宿主(总数 205)',
-      Array.isArray(hostSurface?.methods) && hostSurface.methods.length === 205
+    check(`方法面覆盖密钥/宿主(总数 ${EXPECTED_METHOD_COUNT})`,
+      Array.isArray(hostSurface?.methods) && hostSurface.methods.length === EXPECTED_METHOD_COUNT
       && hostSurface.methods.includes('ui.local_shell_exec')
       && hostSurface.methods.includes('ui.plugin:app|version'),
       `${String(hostSurface?.methods?.length)} 个方法`)
@@ -647,17 +661,23 @@ async function main() {
     check('非法通道 id 的 token 请求被拒', String(badToken).includes('非法'), String(badToken))
     const badKind = await lv.request('live_open', { kind: 'browser', serial: 'x' })
       .catch((error) => error.message)
+    // 文案以 sidecar 为准(ui_live.rs):「不支持的直播通道类型: …(仅 android;其它帧源的
+    // 直播/接管由 dsh 原生能力承接)」。断言只钉语义(拒绝 + 只支持 android + 指向 dsh),
+    // 别再钉某次改稿的具体措辞——之前钉「M3 定稿仅 android」让这条常年假红。
     check('browser/desktop 帧源已去掉(dsh 原生承接)→ 明确参数错误',
-      String(badKind).includes('M3 定稿仅 android') && String(badKind).includes('dsh 原生能力承接'),
+      String(badKind).includes('不支持的直播通道类型')
+      && String(badKind).includes('仅 android')
+      && String(badKind).includes('dsh 原生能力承接'),
       String(badKind))
     const badDesktop = await lv.request('live_open', { kind: 'desktop', serial: 'x' })
       .catch((error) => error.message)
     check('沙箱桌面帧源同样去掉',
-      String(badDesktop).includes('M3 定稿仅 android'), String(badDesktop))
+      String(badDesktop).includes('不支持的直播通道类型') && String(badDesktop).includes('仅 android'),
+      String(badDesktop))
 
     const liveSurface = await live.transport.request('starhub/capabilities', {})
-    check('方法面覆盖 M3 直播面(总数 205)',
-      Array.isArray(liveSurface?.methods) && liveSurface.methods.length === 205
+    check(`方法面覆盖 M3 直播面(总数 ${EXPECTED_METHOD_COUNT})`,
+      Array.isArray(liveSurface?.methods) && liveSurface.methods.length === EXPECTED_METHOD_COUNT
       && liveSurface.methods.includes('ui.live_open')
       && liveSurface.methods.includes('starhub/live.endpoint'),
       `${String(liveSurface?.methods?.length)} 个方法`)

@@ -21,6 +21,7 @@
 
 - Rust:`go_sidecar::cancellable_call_stops_waiting_when_the_token_fires`、`exec_registry` 登记/回收四例、`exec_contract::stopping_a_running_adb_command_returns_the_abort_message`;协议级 `in_flight_es_search_stops_immediately_on_exec_abort`(真二进制 + 假 Go sidecar)。
 - `npm run verify:ai-cancel` 增加第 4 条断言:在途 ES 查询点停止立刻返回 `[EXEC_ABORTED]`,且停止后 ES 链路仍然可用。
+- `npm run verify:bridge-compat` 的 6 条假红补齐(踩坑 #87):方法面总数收敛成一个 `EXPECTED_METHOD_COUNT` 常量(原 B 组写 207、C 组/密钥/直播三处写 205,早就不一致),`live_open` / `ssh_open_web_window` 的降级断言改钉语义(拒绝类型 + 指向 dsh 原生)而不是「M3 定稿」这类改稿中间态的措辞。当前 **92 passed / 0 failed**。
 
 ### 已知边界
 
