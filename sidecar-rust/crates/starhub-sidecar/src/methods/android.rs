@@ -198,9 +198,12 @@ async fn android_tool(
 ) -> Result<Value, RpcError> {
     let session_id = resolve_session(params);
     let args = tool_args(params);
-    let text = starhub_domain_android::execute(&runtime.context(&session_id), name, &args)
-        .await
-        .map_err(domain_error)?;
+    // 「停止生成」令牌与其它域同源:adb 执行处 select 它,取消即杀子进程。
+    let cancellation = runtime.cancellation(params);
+    let text =
+        starhub_domain_android::execute(&runtime.context(&session_id, &cancellation), name, &args)
+            .await
+            .map_err(domain_error)?;
     Ok(json!({ "text": text }))
 }
 

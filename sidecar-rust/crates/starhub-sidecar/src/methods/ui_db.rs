@@ -713,6 +713,7 @@ mod tests {
             Arc::new(go),
             known_hosts,
             Arc::new(SessionBindings::new()),
+            crate::exec_registry::ExecRegistry::new(),
         ));
         (runtime, dir)
     }

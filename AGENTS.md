@@ -13,7 +13,7 @@ StarHub 是 DevOps 桌面应用,单一窗口整合:数据库客户端(MySQL / Po
 | 仓库 | https://github.com/dabaicai001/starhub |
 | 主分支 | `main` |
 | 协议 | MIT |
-| 当前版本 | v0.153.3(Ubuntu 22.04 / Debian 12 等低 glibc 发行版装完起不来:Linux 的 Rust sidecar 此前在 ubuntu-24.04(glibc 2.39)runner 上以默认 gnu 目标构建,二进制 verneed 引用 `GLIBC_2.38` / `GLIBC_2.39`,22.04(glibc 2.35)启动即 `version 'GLIBC_2.39' not found`,bridge 的 fail-loud 设计让插件加载整体失败。Linux 构建改为注入 musl 静态目标(`x86_64-unknown-linux-musl`,ARM64 CI 同理走 `aarch64-unknown-linux-musl`),与 Go sidecar 的 `CGO_ENABLED=0` 对齐:两个 sidecar 都零 libc 依赖,发布物不再绑任何发行版的 glibc。) |
+| 当前版本 | v0.153.4(**AI 执行 ES/DB/Redis/Docker 命令「停止不了」**:「停止生成」的取消链此前只接到了 SSH 域——取消令牌登记表挂在 `SshRuntime` 上,DB/Redis/ES/Docker 的 15 个方法走 `DbRuntime` → `GoSidecar`,既拿不到令牌也没有任何 select 它的等待点,`abort_exec` 对它们永远返回「未知或已结束的 exec_id」,工作线程只能等满 Go 客户端的 120s RPC 超时(表现:点了停止,回合还要等一大截,然后自己结束)。修复:取消登记表提到全域共享的 `ExecRegistry`(SSH / DB / Android 注入同一实例),`GoSidecar::call_cancellable` 让「令牌 / 超时 / 应答」三路竞速,`connect_sidecar` 与 4 个执行器一路把令牌传下去;命中取消时清理(disconnect)转后台,不影响「立刻回」,同时借它关掉下游连接中断在跑的查询。) |
 
 ## 架构一句话
 
@@ -105,7 +105,7 @@ npm run plugin:pack          # 同上并打 tarball(Windows PowerShell 下 `npm 
 npm run plugin:publish       # 把组装好的 bundle 发到注册表(DSH 0.2.2+ 插件页原地更新;先 --dry-run 验)
 npm run smoke:plugin-bundle  # 纯插件形态:真 pnpm 安装 + 官方宿主冒烟(含画像设置与客户端加载)
 npm run verify:bridge-compat # 真 sidecar 二进制 ↔ 桥兼容层全工具面验收
-npm run verify:ai-cancel     # 「停止生成」真链路验收:运行中关闭通道 / 排队中不下发 / 连接仍可用
+npm run verify:ai-cancel     # 「停止生成」真链路验收:运行中关闭通道 / 排队中不下发 / 连接仍可用 / 在途 ES 查询立刻停
 
 npm run version              # 版本号同步(见下)
 ```
@@ -152,4 +152,4 @@ npm run version              # 版本号同步(见下)
 
 ---
 
-*最后更新: 2026-12-08 (v0.153.3)*
+*最后更新: 2026-12-08 (v0.153.4)*

@@ -7,10 +7,12 @@
 
 use std::sync::Arc;
 
+use starhub_domain_ssh::cancellation::Cancellation;
 use starhub_domain_ssh::events::KnownHostsStore;
 
 use crate::assets::AssetStore;
 use crate::bindings::SessionBindings;
+use crate::exec_registry::ExecRegistry;
 use starhub_domain_db::GoSidecar;
 
 /// DB 域运行时(全部 `db_query` / `redis_exec` / `es_*` / `docker_*` 方法共享)。
@@ -19,6 +21,12 @@ pub struct DbRuntime {
     go_sidecar: Arc<GoSidecar>,
     known_hosts: Arc<dyn KnownHostsStore>,
     bindings: Arc<SessionBindings>,
+    /// 请求级取消登记(与 SSH / Android 域共享同一份)。
+    ///
+    /// 没有它,ES 查询这类「Rust 已派发、Go sidecar 还在等远端」的调用在用户
+    /// 点停止后仍然要等满 Go 客户端的 RPC 超时才回到宿主——表现就是「停止
+    /// 不了」(v0.153.x 之前)。
+    cancellations: Arc<ExecRegistry>,
 }
 
 impl DbRuntime {
@@ -27,13 +35,20 @@ impl DbRuntime {
         go_sidecar: Arc<GoSidecar>,
         known_hosts: Arc<dyn KnownHostsStore>,
         bindings: Arc<SessionBindings>,
+        cancellations: Arc<ExecRegistry>,
     ) -> Self {
         Self {
             assets,
             go_sidecar,
             known_hosts,
             bindings,
+            cancellations,
         }
+    }
+
+    /// 取这次工具调用的取消令牌(桥下发的 `_starhubExecId` → 已登记的令牌)。
+    pub fn cancellation(&self, params: &serde_json::Value) -> Cancellation {
+        self.cancellations.token(params)
     }
 
     /// 资产存储(资产解析 / 清单 / SSH 资产反查)。

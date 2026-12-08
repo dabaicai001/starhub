@@ -397,7 +397,7 @@ pub async fn ssh_exec_cancellable_core(
     };
     let mut session = tokio::select! {
         biased;
-        _ = cancellation.cancelled() => return Err("[EXEC_ABORTED] Operation cancelled by user".to_string()),
+        _ = cancellation.cancelled() => return Err(crate::cancellation::EXEC_ABORTED_MESSAGE.to_string()),
         session = acquire => session?,
     };
     session
@@ -458,19 +458,28 @@ mod tests {
         manager.note_recent_session("asset__a1").await;
         manager.note_recent_session("asset__b2").await;
         let order: Vec<String> = manager.recent_sessions.lock().await.clone();
-        assert_eq!(order, vec!["asset__a1".to_string(), "asset__b2".to_string()]);
+        assert_eq!(
+            order,
+            vec!["asset__a1".to_string(), "asset__b2".to_string()]
+        );
         // 新连接排到最后,find_asset_session 反序读取 → 最近的那一页优先。
         assert!(recent_rank(&["asset__b2".into(), "asset__a1".into()], "asset__b2") > 0);
         assert_eq!(recent_rank(&["asset__b2".into()], "unknown"), 0);
         // 同一 id 重连只保留一条(移到末尾),列表不会因为反复重连膨胀。
         manager.note_recent_session("asset__a1").await;
         let order: Vec<String> = manager.recent_sessions.lock().await.clone();
-        assert_eq!(order, vec!["asset__b2".to_string(), "asset__a1".to_string()]);
+        assert_eq!(
+            order,
+            vec!["asset__b2".to_string(), "asset__a1".to_string()]
+        );
         // 超出上限时丢最旧的。
         for index in 0..RECENT_SESSION_LIMIT + 5 {
             manager.note_recent_session(&format!("s{index}")).await;
         }
-        assert_eq!(manager.recent_sessions.lock().await.len(), RECENT_SESSION_LIMIT);
+        assert_eq!(
+            manager.recent_sessions.lock().await.len(),
+            RECENT_SESSION_LIMIT
+        );
     }
 
     #[tokio::test]

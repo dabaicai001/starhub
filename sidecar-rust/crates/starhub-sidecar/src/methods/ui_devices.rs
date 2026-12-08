@@ -144,6 +144,7 @@ mod tests {
             crate::settings_store::FileSettingsStore::new(dir.join("settings.json")),
             crate::methods::android::EnvCacheDir,
             crate::methods::android::FileFrameStore::new(dir.join("frames.json")),
+            crate::exec_registry::ExecRegistry::new(),
         );
         // 初始:未配置
         let config = android_get_config(&android).await.expect("config");

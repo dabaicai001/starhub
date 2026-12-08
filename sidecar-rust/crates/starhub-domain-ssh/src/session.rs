@@ -1,6 +1,6 @@
 use super::sftp_transport::{SftpChannelDiagnostics, SftpChannelStream};
-use crate::events::{EventSink, EventSinkExt, KnownHostsStore};
 use super::{auth::RemoteForwards, SftpLaunchMode, SshAuth, SshConfig};
+use crate::events::{EventSink, EventSinkExt, KnownHostsStore};
 use russh::client::{self, Handle};
 use russh::{ChannelMsg, MethodKind, MethodSet};
 use serde::Serialize;
@@ -987,7 +987,7 @@ impl SshSession {
             .ok_or_else(|| "SSH session not connected".to_string())?;
         let mut channel = tokio::select! {
             biased;
-            _ = &mut cancelled => return Err("[EXEC_ABORTED] Operation cancelled by user".to_string()),
+            _ = &mut cancelled => return Err(crate::cancellation::EXEC_ABORTED_MESSAGE.to_string()),
             channel = handle.channel_open_session() => channel
                 .map_err(|e| format!("[EXEC_FAILED] Failed to open exec channel: {e}"))?,
         };
@@ -995,7 +995,7 @@ impl SshSession {
             biased;
             _ = &mut cancelled => {
                 let _ = channel.close().await;
-                return Err("[EXEC_ABORTED] Operation cancelled by user".to_string());
+                return Err(crate::cancellation::EXEC_ABORTED_MESSAGE.to_string());
             },
             result = channel.exec(true, command) => result.map_err(|e| format!("Failed to exec command: {e}"))?,
         }
@@ -2003,7 +2003,10 @@ async fn authenticate_keyboard_interactive(
                 });
                 if let Some(app) = app_handle {
                     // 精确事件:交互终端 / 测试连接按 sessionId 订阅,各自弹输入框。
-                    let _ = app.emit_ser(&format!("ssh:kb-interactive:{}", session_id), payload.clone());
+                    let _ = app.emit_ser(
+                        &format!("ssh:kb-interactive:{}", session_id),
+                        payload.clone(),
+                    );
                     // 通用事件:AI 域工具会话(connId `dsh:{assetId}:ssh`)由主壳 MFA
                     // 确认卡订阅(无可预测的固定后缀),应答仍按 payload.sessionId 回传。
                     let _ = app.emit_ser("ssh:kb-interactive", payload);

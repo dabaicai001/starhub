@@ -342,7 +342,7 @@ pub async fn test_ssh_connection(ssh: &SshRuntime, params: &Value) -> Result<Val
 
 /// `ui.ssh_open_web_window`:网页访问窗口——**不由 StarHub 提供**。
 ///
-/// 
+///
 /// browser-use 及其可见面。参数仍校验(调用方拿到的错误信息因此稳定)。
 pub fn ssh_open_web_window(params: &Value) -> Result<Value, RpcError> {
     let _ = required_str(params, "sessionId")?;
@@ -684,6 +684,7 @@ mod tests {
             Arc::new(NoopSink),
             Arc::new(MemoryKnownHostsStore::default()),
             Arc::new(crate::bindings::SessionBindings::new()),
+            crate::exec_registry::ExecRegistry::new(),
         ));
         (runtime, dir)
     }

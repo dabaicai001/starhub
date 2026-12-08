@@ -17,3 +17,5 @@ tokio = { version = "1", features = ["full"] }
 chrono = "0.4"
 base64 = "0.23"
 tracing = "0.1"
+# 「停止生成」令牌与统一报错文本(与 SSH / DB 域同一份定义)
+starhub-domain-ssh = { path = "../starhub-domain-ssh" }

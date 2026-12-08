@@ -2235,6 +2235,7 @@ dependencies = [
  "chrono",
  "serde",
  "serde_json",
+ "starhub-domain-ssh",
  "tokio",
  "tracing",
 ]

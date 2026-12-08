@@ -11,10 +11,38 @@
 
 use serde_json::{json, Value};
 
+use starhub_domain_ssh::cancellation::Cancellation;
 use starhub_domain_ssh::events::KnownHostsStore;
 
 use crate::go_sidecar::GoSidecar;
 use std::sync::Arc;
+use std::time::Duration;
+
+/// 执行结束后的清理(disconnect)预算:清理不能把已经取消的调用重新拖住。
+///
+/// 取消时这条清理还兼作**下游中断**:Go 侧方法在各自 goroutine 里跑,
+/// `disconnect` 会立即可达并关掉客户端/连接池,正在跑的查询因此随传输关闭
+/// 而失败——用户点了停止,远端不该继续替我们算完。
+const CLEANUP_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// 已取消的调用如何收尾:停止要**立刻**回到宿主,清理交给后台。
+///
+/// 取消时先关连接(下游中断),但不让这次 disconnect 的往返时间算进「停止」的
+/// 延迟里——Go sidecar 卡住时它最多等 [`CLEANUP_TIMEOUT`],那个代价不该由
+/// 用户点在停止按钮后的这一秒承担。
+fn cleanup_after_abort(sidecar: &Arc<GoSidecar>, method: String, conn_id: String) {
+    let sidecar = Arc::clone(sidecar);
+    tokio::spawn(async move {
+        let _ = sidecar
+            .call_with_timeout(&method, json!({ "connId": conn_id }), CLEANUP_TIMEOUT)
+            .await;
+    });
+}
+
+/// 结果是不是「用户停止」。
+fn is_aborted(result: &Result<String, String>) -> bool {
+    matches!(result, Err(error) if error == starhub_domain_ssh::cancellation::EXEC_ABORTED_MESSAGE)
+}
 
 fn as_str(value: &Value) -> String {
     value.as_str().unwrap_or("").to_string()
@@ -116,12 +144,16 @@ pub fn format_json(value: &Value) -> String {
 /// Docker 的 SSH 传输需要额外解析 `dockerSshAssetId` 指向的 SSH 资产
 /// (密钥 + 已知主机密钥),该解析在方法面完成(它有资产存储),解析结果经
 /// `docker_ssh` 传入;其他资产类型传 `None`。
+///
+/// `cancellation` 是这次调用的「停止生成」令牌:建连同样可能长时间挂住
+/// (主机不可达时等 TCP 超时),因此建连这一跳也必须可被打断。
 pub async fn connect_sidecar(
     sidecar: &GoSidecar,
     asset_type: &str,
     config: &Value,
     docker_ssh: Option<&Value>,
     known_hosts: Option<&Arc<dyn KnownHostsStore>>,
+    cancellation: &Cancellation,
 ) -> Result<String, String> {
     let (method, params) = match asset_type {
         "mysql" | "db" => {
@@ -203,7 +235,9 @@ pub async fn connect_sidecar(
         ),
         other => return Err(format!("不支持直接连接的资产类型: {other}")),
     };
-    let result = sidecar.call(method, params).await?;
+    let result = sidecar
+        .call_cancellable(method, params, cancellation)
+        .await?;
     result
         .get("connId")
         .and_then(Value::as_str)
@@ -349,10 +383,11 @@ pub async fn docker_params(
 
 /// `db_query`:关系库 / ClickHouse 执行一条 SQL。
 pub async fn execute_db_query(
-    sidecar: &GoSidecar,
+    sidecar: &Arc<GoSidecar>,
     asset_type: &str,
     config: &Value,
     args: &Value,
+    cancellation: &Cancellation,
 ) -> Result<String, String> {
     let sql = as_str(args.get("sql").unwrap_or(&Value::Null))
         .trim()
@@ -361,35 +396,45 @@ pub async fn execute_db_query(
         return Ok("[Error] Empty SQL".to_string());
     }
     let database = as_str(config.get("database").unwrap_or(&Value::Null));
-    let conn_id = connect_sidecar(sidecar, asset_type, config, None, None).await?;
+    let conn_id = connect_sidecar(sidecar, asset_type, config, None, None, cancellation).await?;
     let method = if asset_type == "clickhouse" {
         "db.clickhouse.execute"
     } else {
         "db.mysql.execute"
     };
-    let result = sidecar
-        .call(
-            method,
-            json!({
-                "connId": conn_id,
-                "sql": sql,
-                "database": database,
-            }),
-        )
-        .await?;
+    let namespace = method
+        .rsplit_once('.')
+        .map(|(p, _)| p)
+        .unwrap_or("db.mysql");
+    // 内层 async 块:执行中的 `?` 只结束这一段,清理(disconnect)还要跑。
+    let result = async {
+        let result = sidecar
+            .call_cancellable(
+                method,
+                json!({
+                    "connId": conn_id,
+                    "sql": sql,
+                    "database": database,
+                }),
+                cancellation,
+            )
+            .await?;
+        Ok(format_query_result(&result))
+    }
+    .await;
+    if is_aborted(&result) {
+        // 停止要立刻回到宿主:清理(下游中断)交给后台。
+        cleanup_after_abort(sidecar, format!("{namespace}.disconnect"), conn_id);
+        return result;
+    }
     let _ = sidecar
-        .call(
-            &format!(
-                "{}.disconnect",
-                method
-                    .rsplit_once('.')
-                    .map(|(p, _)| p)
-                    .unwrap_or("db.mysql")
-            ),
+        .call_with_timeout(
+            &format!("{namespace}.disconnect"),
             json!({ "connId": conn_id }),
+            CLEANUP_TIMEOUT,
         )
         .await;
-    Ok(format_query_result(&result))
+    result
 }
 
 /// 解析 redis_exec 的可选 `db` 参数(数字或数字字符串)。`None` = 未传,
@@ -421,9 +466,10 @@ pub fn is_redis_select_command(command: &str) -> bool {
 
 /// `redis_exec`:每次调用独立连接(执行后即断开),SELECT 切库不跨调用保留。
 pub async fn execute_redis(
-    sidecar: &GoSidecar,
+    sidecar: &Arc<GoSidecar>,
     config: &Value,
     args: &Value,
+    cancellation: &Cancellation,
 ) -> Result<String, String> {
     let command = as_str(args.get("command").unwrap_or(&Value::Null))
         .trim()
@@ -451,148 +497,197 @@ pub async fn execute_redis(
         }
         None => config.clone(),
     };
-    let conn_id = connect_sidecar(sidecar, "redis", &conn_config, None, None).await?;
-    let result = sidecar
-        .call(
-            "db.redis.execute",
-            json!({
-                "connId": conn_id,
-                "command": command,
-            }),
-        )
-        .await?;
-    let _ = sidecar
-        .call("db.redis.disconnect", json!({ "connId": conn_id }))
-        .await;
-    if let Some(error) = result.get("error").and_then(Value::as_str) {
-        return Ok(format!("[Error] {error}"));
+    let conn_id = connect_sidecar(sidecar, "redis", &conn_config, None, None, cancellation).await?;
+    let result = async {
+        let result = sidecar
+            .call_cancellable(
+                "db.redis.execute",
+                json!({
+                    "connId": conn_id,
+                    "command": command,
+                }),
+                cancellation,
+            )
+            .await?;
+        if let Some(error) = result.get("error").and_then(Value::as_str) {
+            return Ok(format!("[Error] {error}"));
+        }
+        let value = result.get("result").cloned().unwrap_or(Value::Null);
+        Ok(match value {
+            Value::Null => "(无输出)".to_string(),
+            Value::String(s) => s,
+            other => format_json(&other),
+        })
     }
-    let value = result.get("result").cloned().unwrap_or(Value::Null);
-    Ok(match value {
-        Value::Null => "(无输出)".to_string(),
-        Value::String(s) => s,
-        other => format_json(&other),
-    })
+    .await;
+    if is_aborted(&result) {
+        cleanup_after_abort(sidecar, "db.redis.disconnect".to_string(), conn_id);
+        return result;
+    }
+    let _ = sidecar
+        .call_with_timeout(
+            "db.redis.disconnect",
+            json!({ "connId": conn_id }),
+            CLEANUP_TIMEOUT,
+        )
+        .await;
+    result
 }
 
 /// `es_*`:9 个 Elasticsearch 工具共用一个连接生命周期。
 pub async fn execute_es(
-    sidecar: &GoSidecar,
+    sidecar: &Arc<GoSidecar>,
     config: &Value,
     name: &str,
     args: &Value,
+    cancellation: &Cancellation,
 ) -> Result<String, String> {
-    let conn_id = connect_sidecar(sidecar, "elasticsearch", config, None, None).await?;
-    let result = match name {
-        "es_list_indices" => {
-            let r = sidecar
-                .call("db.es.listIndices", json!({ "connId": conn_id }))
-                .await?;
-            let indices = r.as_array().cloned().unwrap_or_default();
-            Ok(indices
-                .iter()
-                .map(|i| {
-                    format!(
-                        "{} | {} | {} | {}",
-                        as_str(i.get("name").unwrap_or(&Value::Null)),
-                        as_number(i.get("docsCount").unwrap_or(&Value::Null), 0),
-                        as_str(i.get("storeSize").unwrap_or(&Value::Null)),
-                        as_str(i.get("health").unwrap_or(&Value::Null)),
+    let conn_id =
+        connect_sidecar(sidecar, "elasticsearch", config, None, None, cancellation).await?;
+    // 内层 async 块:执行中的 `?` 只结束这一段,清理(disconnect)还要跑——
+    // 取消时这条 disconnect 正是把正在跑的查询从传输层打断的那一跳。
+    let result = async {
+        match name {
+            "es_list_indices" => {
+                let r = sidecar
+                    .call_cancellable(
+                        "db.es.listIndices",
+                        json!({ "connId": conn_id }),
+                        cancellation,
                     )
-                })
-                .collect::<Vec<_>>()
-                .join("\n"))
-        }
-        "es_cluster_health" => sidecar
-            .call("db.es.clusterHealth", json!({ "connId": conn_id }))
-            .await
-            .map(|r| format_json(&r)),
-        "es_get_mapping" => {
-            let index = as_str(args.get("index").unwrap_or(&Value::Null));
-            sidecar
-                .call(
-                    "db.es.getMapping",
-                    json!({ "connId": conn_id, "index": index }),
-                )
-                .await
-                .map(|r| format_json(&r))
-        }
-        "es_search" => {
-            let index = as_str(args.get("index").unwrap_or(&Value::Null));
-            let query: Value =
-                serde_json::from_str(&as_str(args.get("query").unwrap_or(&Value::Null)))
-                    .map_err(|_| "Invalid JSON in query DSL".to_string())?;
-            let from = args.get("from").and_then(Value::as_u64).unwrap_or(0);
-            let size = args.get("size").and_then(Value::as_u64).unwrap_or(20);
-            let r = sidecar.call("db.es.search", json!({
-                "connId": conn_id, "index": index, "body": query, "from": from, "size": size,
-            })).await?;
-            Ok(format_json(&r))
-        }
-        "es_get_document" => {
-            let index = as_str(args.get("index").unwrap_or(&Value::Null));
-            let id = as_str(args.get("id").unwrap_or(&Value::Null));
-            sidecar
-                .call(
-                    "db.es.getDocument",
-                    json!({ "connId": conn_id, "index": index, "id": id }),
-                )
-                .await
-                .map(|r| format_json(&r))
-        }
-        "es_count" => {
-            let index = as_str(args.get("index").unwrap_or(&Value::Null));
-            let body = args.get("query").cloned();
-            let mut params = json!({ "connId": conn_id, "index": index });
-            if let Some(b) = body {
-                params["body"] = b;
+                    .await?;
+                let indices = r.as_array().cloned().unwrap_or_default();
+                Ok(indices
+                    .iter()
+                    .map(|i| {
+                        format!(
+                            "{} | {} | {} | {}",
+                            as_str(i.get("name").unwrap_or(&Value::Null)),
+                            as_number(i.get("docsCount").unwrap_or(&Value::Null), 0),
+                            as_str(i.get("storeSize").unwrap_or(&Value::Null)),
+                            as_str(i.get("health").unwrap_or(&Value::Null)),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n"))
             }
-            sidecar
-                .call("db.es.count", params)
+            "es_cluster_health" => sidecar
+                .call_cancellable(
+                    "db.es.clusterHealth",
+                    json!({ "connId": conn_id }),
+                    cancellation,
+                )
                 .await
-                .map(|r| format_json(&r))
-        }
-        "es_index_document" => {
-            let index = as_str(args.get("index").unwrap_or(&Value::Null));
-            let body: Value =
-                serde_json::from_str(&as_str(args.get("body").unwrap_or(&Value::Null)))
-                    .map_err(|_| "Invalid JSON in body".to_string())?;
-            let id = as_str(args.get("id").unwrap_or(&Value::Null));
-            let mut params = json!({ "connId": conn_id, "index": index, "body": body });
-            if !id.is_empty() {
-                params["id"] = Value::String(id);
+                .map(|r| format_json(&r)),
+            "es_get_mapping" => {
+                let index = as_str(args.get("index").unwrap_or(&Value::Null));
+                sidecar
+                    .call_cancellable(
+                        "db.es.getMapping",
+                        json!({ "connId": conn_id, "index": index }),
+                        cancellation,
+                    )
+                    .await
+                    .map(|r| format_json(&r))
             }
-            sidecar
-                .call("db.es.indexDocument", params)
-                .await
-                .map(|r| format_json(&r))
+            "es_search" => {
+                let index = as_str(args.get("index").unwrap_or(&Value::Null));
+                let query: Value =
+                    serde_json::from_str(&as_str(args.get("query").unwrap_or(&Value::Null)))
+                        .map_err(|_| "Invalid JSON in query DSL".to_string())?;
+                let from = args.get("from").and_then(Value::as_u64).unwrap_or(0);
+                let size = args.get("size").and_then(Value::as_u64).unwrap_or(20);
+                let r = sidecar
+                    .call_cancellable(
+                        "db.es.search",
+                        json!({
+                            "connId": conn_id, "index": index, "body": query,
+                            "from": from, "size": size,
+                        }),
+                        cancellation,
+                    )
+                    .await?;
+                Ok(format_json(&r))
+            }
+            "es_get_document" => {
+                let index = as_str(args.get("index").unwrap_or(&Value::Null));
+                let id = as_str(args.get("id").unwrap_or(&Value::Null));
+                sidecar
+                    .call_cancellable(
+                        "db.es.getDocument",
+                        json!({ "connId": conn_id, "index": index, "id": id }),
+                        cancellation,
+                    )
+                    .await
+                    .map(|r| format_json(&r))
+            }
+            "es_count" => {
+                let index = as_str(args.get("index").unwrap_or(&Value::Null));
+                let body = args.get("query").cloned();
+                let mut params = json!({ "connId": conn_id, "index": index });
+                if let Some(b) = body {
+                    params["body"] = b;
+                }
+                sidecar
+                    .call_cancellable("db.es.count", params, cancellation)
+                    .await
+                    .map(|r| format_json(&r))
+            }
+            "es_index_document" => {
+                let index = as_str(args.get("index").unwrap_or(&Value::Null));
+                let body: Value =
+                    serde_json::from_str(&as_str(args.get("body").unwrap_or(&Value::Null)))
+                        .map_err(|_| "Invalid JSON in body".to_string())?;
+                let id = as_str(args.get("id").unwrap_or(&Value::Null));
+                let mut params = json!({ "connId": conn_id, "index": index, "body": body });
+                if !id.is_empty() {
+                    params["id"] = Value::String(id);
+                }
+                sidecar
+                    .call_cancellable("db.es.indexDocument", params, cancellation)
+                    .await
+                    .map(|r| format_json(&r))
+            }
+            "es_delete_document" => {
+                let index = as_str(args.get("index").unwrap_or(&Value::Null));
+                let id = as_str(args.get("id").unwrap_or(&Value::Null));
+                sidecar
+                    .call_cancellable(
+                        "db.es.deleteDocument",
+                        json!({ "connId": conn_id, "index": index, "id": id }),
+                        cancellation,
+                    )
+                    .await
+                    .map(|r| format_json(&r))
+            }
+            "es_delete_index" => {
+                let index = as_str(args.get("index").unwrap_or(&Value::Null));
+                sidecar
+                    .call_cancellable(
+                        "db.es.deleteIndex",
+                        json!({ "connId": conn_id, "index": index }),
+                        cancellation,
+                    )
+                    .await
+                    .map(|r| format_json(&r))
+            }
+            other => Err(format!("Unknown Elasticsearch tool: {other}")),
         }
-        "es_delete_document" => {
-            let index = as_str(args.get("index").unwrap_or(&Value::Null));
-            let id = as_str(args.get("id").unwrap_or(&Value::Null));
-            sidecar
-                .call(
-                    "db.es.deleteDocument",
-                    json!({ "connId": conn_id, "index": index, "id": id }),
-                )
-                .await
-                .map(|r| format_json(&r))
-        }
-        "es_delete_index" => {
-            let index = as_str(args.get("index").unwrap_or(&Value::Null));
-            sidecar
-                .call(
-                    "db.es.deleteIndex",
-                    json!({ "connId": conn_id, "index": index }),
-                )
-                .await
-                .map(|r| format_json(&r))
-        }
-        other => Err(format!("Unknown Elasticsearch tool: {other}")),
-    };
+    }
+    .await;
+    if is_aborted(&result) {
+        cleanup_after_abort(sidecar, "db.es.disconnect".to_string(), conn_id);
+        return result;
+    }
     let _ = sidecar
-        .call("db.es.disconnect", json!({ "connId": conn_id }))
+        .call_with_timeout(
+            "db.es.disconnect",
+            json!({ "connId": conn_id }),
+            CLEANUP_TIMEOUT,
+        )
         .await;
+    // 清理阶段的错误不覆盖执行结果:已取消的调用必须原样回 [EXEC_ABORTED],
+    // 模型与面板按这个前缀判定「用户停止」。
     result
 }
 
@@ -601,122 +696,147 @@ pub async fn execute_es(
 /// `docker_ssh` 是方法面预解析的 SSH 资产配置(仅 SSH 传输需要);
 /// `known_hosts` 是宿主的 TOFU 主机密钥存储(Docker over SSH 复用)。
 pub async fn execute_docker(
-    sidecar: &GoSidecar,
+    sidecar: &Arc<GoSidecar>,
     config: &Value,
     name: &str,
     args: &Value,
     docker_ssh: Option<&Value>,
     known_hosts: Option<&Arc<dyn KnownHostsStore>>,
+    cancellation: &Cancellation,
 ) -> Result<String, String> {
-    let conn_id = connect_sidecar(sidecar, "docker", config, docker_ssh, known_hosts).await?;
-    let result = match name {
-        "docker_list_containers" => {
-            let all = args
-                .get("all")
-                .map(|v| v.as_str().unwrap_or("") != "false")
-                .unwrap_or(true);
-            let r = sidecar
-                .call(
-                    "docker.listContainers",
-                    json!({ "connId": conn_id, "all": all }),
-                )
-                .await?;
-            let containers = r.as_array().cloned().unwrap_or_default();
-            Ok(containers
-                .iter()
-                .take(50)
-                .map(|c| {
-                    format!(
-                        "{} | {} | {} | {} | {}",
-                        as_str(c.get("id").unwrap_or(&Value::Null))
-                            .chars()
-                            .take(12)
-                            .collect::<String>(),
-                        as_str(c.get("name").unwrap_or(&Value::Null)),
-                        as_str(c.get("image").unwrap_or(&Value::Null)),
-                        as_str(c.get("state").unwrap_or(&Value::Null)),
-                        as_str(c.get("status").unwrap_or(&Value::Null)),
+    let conn_id = connect_sidecar(
+        sidecar,
+        "docker",
+        config,
+        docker_ssh,
+        known_hosts,
+        cancellation,
+    )
+    .await?;
+    // 内层 async 块:执行中的 `?` 只结束这一段,清理(disconnect)还要跑。
+    let result = async {
+        match name {
+            "docker_list_containers" => {
+                let all = args
+                    .get("all")
+                    .map(|v| v.as_str().unwrap_or("") != "false")
+                    .unwrap_or(true);
+                let r = sidecar
+                    .call_cancellable(
+                        "docker.listContainers",
+                        json!({ "connId": conn_id, "all": all }),
+                        cancellation,
                     )
-                })
+                    .await?;
+                let containers = r.as_array().cloned().unwrap_or_default();
+                Ok(containers
+                    .iter()
+                    .take(50)
+                    .map(|c| {
+                        format!(
+                            "{} | {} | {} | {} | {}",
+                            as_str(c.get("id").unwrap_or(&Value::Null))
+                                .chars()
+                                .take(12)
+                                .collect::<String>(),
+                            as_str(c.get("name").unwrap_or(&Value::Null)),
+                            as_str(c.get("image").unwrap_or(&Value::Null)),
+                            as_str(c.get("state").unwrap_or(&Value::Null)),
+                            as_str(c.get("status").unwrap_or(&Value::Null)),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n"))
+            }
+            "docker_logs" => {
+                let container = as_str(args.get("container").unwrap_or(&Value::Null));
+                let tail = as_str(args.get("tail").unwrap_or(&Value::Null));
+                let tail = if tail.is_empty() {
+                    "200".to_string()
+                } else {
+                    tail
+                };
+                let r = sidecar
+                    .call_cancellable(
+                        "docker.containerLogs",
+                        json!({ "connId": conn_id, "containerId": container, "tail": tail }),
+                        cancellation,
+                    )
+                    .await?;
+                let logs = r.as_array().cloned().unwrap_or_default();
+                Ok(logs
+                    .iter()
+                    .map(|l| {
+                        format!(
+                            "[{}] {}",
+                            as_str(l.get("stream").unwrap_or(&Value::Null)),
+                            as_str(l.get("message").unwrap_or(&Value::Null))
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n"))
+            }
+            "docker_inspect" => {
+                let target = as_str(args.get("target").unwrap_or(&Value::Null));
+                sidecar
+                    .call_cancellable(
+                        "docker.inspectContainer",
+                        json!({ "connId": conn_id, "containerId": target }),
+                        cancellation,
+                    )
+                    .await
+                    .map(|r| format_json(&r))
+            }
+            "docker_exec" => {
+                let container = as_str(args.get("container").unwrap_or(&Value::Null));
+                let command = as_str(args.get("command").unwrap_or(&Value::Null));
+                let r = sidecar
+                    .call_cancellable(
+                        "docker.exec",
+                        json!({
+                            "connId": conn_id,
+                            "containerId": container,
+                            "command": ["sh", "-c", command],
+                            "timeoutSec": 30,
+                        }),
+                        cancellation,
+                    )
+                    .await?;
+                let stdout = as_str(r.get("stdout").unwrap_or(&Value::Null));
+                let stderr = as_str(r.get("stderr").unwrap_or(&Value::Null));
+                let exit_code = as_number(r.get("exitCode").unwrap_or(&Value::Null), 0);
+                Ok([
+                    stdout,
+                    if stderr.is_empty() {
+                        String::new()
+                    } else {
+                        format!("[stderr]\n{stderr}")
+                    },
+                    if exit_code > 0 {
+                        format!("[exit {exit_code}]")
+                    } else {
+                        String::new()
+                    },
+                ]
+                .into_iter()
+                .filter(|s| !s.is_empty())
                 .collect::<Vec<_>>()
                 .join("\n"))
+            }
+            other => Err(format!("Unknown Docker tool: {other}")),
         }
-        "docker_logs" => {
-            let container = as_str(args.get("container").unwrap_or(&Value::Null));
-            let tail = as_str(args.get("tail").unwrap_or(&Value::Null));
-            let tail = if tail.is_empty() {
-                "200".to_string()
-            } else {
-                tail
-            };
-            let r = sidecar
-                .call(
-                    "docker.containerLogs",
-                    json!({ "connId": conn_id, "containerId": container, "tail": tail }),
-                )
-                .await?;
-            let logs = r.as_array().cloned().unwrap_or_default();
-            Ok(logs
-                .iter()
-                .map(|l| {
-                    format!(
-                        "[{}] {}",
-                        as_str(l.get("stream").unwrap_or(&Value::Null)),
-                        as_str(l.get("message").unwrap_or(&Value::Null))
-                    )
-                })
-                .collect::<Vec<_>>()
-                .join("\n"))
-        }
-        "docker_inspect" => {
-            let target = as_str(args.get("target").unwrap_or(&Value::Null));
-            sidecar
-                .call(
-                    "docker.inspectContainer",
-                    json!({ "connId": conn_id, "containerId": target }),
-                )
-                .await
-                .map(|r| format_json(&r))
-        }
-        "docker_exec" => {
-            let container = as_str(args.get("container").unwrap_or(&Value::Null));
-            let command = as_str(args.get("command").unwrap_or(&Value::Null));
-            let r = sidecar
-                .call(
-                    "docker.exec",
-                    json!({
-                        "connId": conn_id,
-                        "containerId": container,
-                        "command": ["sh", "-c", command],
-                        "timeoutSec": 30,
-                    }),
-                )
-                .await?;
-            let stdout = as_str(r.get("stdout").unwrap_or(&Value::Null));
-            let stderr = as_str(r.get("stderr").unwrap_or(&Value::Null));
-            let exit_code = as_number(r.get("exitCode").unwrap_or(&Value::Null), 0);
-            Ok([
-                stdout,
-                if stderr.is_empty() {
-                    String::new()
-                } else {
-                    format!("[stderr]\n{stderr}")
-                },
-                if exit_code > 0 {
-                    format!("[exit {exit_code}]")
-                } else {
-                    String::new()
-                },
-            ]
-            .into_iter()
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join("\n"))
-        }
-        other => Err(format!("Unknown Docker tool: {other}")),
-    };
+    }
+    .await;
+    if is_aborted(&result) {
+        cleanup_after_abort(sidecar, "docker.disconnect".to_string(), conn_id);
+        return result;
+    }
     let _ = sidecar
-        .call("docker.disconnect", json!({ "connId": conn_id }))
+        .call_with_timeout(
+            "docker.disconnect",
+            json!({ "connId": conn_id }),
+            CLEANUP_TIMEOUT,
+        )
         .await;
     result
 }

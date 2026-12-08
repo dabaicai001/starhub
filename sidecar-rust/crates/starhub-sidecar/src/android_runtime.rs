@@ -42,6 +42,8 @@ pub struct AndroidRuntime {
     /// 会话绑定(与其它域共用;设备授权按 session_id 记)。
     #[allow(dead_code)]
     bindings: Arc<SessionBindings>,
+    /// 请求级取消登记(与 SSH / DB 域共享同一份)。
+    cancellations: Arc<crate::exec_registry::ExecRegistry>,
 }
 
 impl AndroidRuntime {
@@ -52,6 +54,7 @@ impl AndroidRuntime {
         sink: Arc<dyn starhub_domain_ssh::events::EventSink>,
         hub: Arc<FrameHub>,
         live_source: AndroidLiveSource,
+        cancellations: Arc<crate::exec_registry::ExecRegistry>,
     ) -> Self {
         Self {
             manager: AndroidManager::new(),
@@ -63,6 +66,7 @@ impl AndroidRuntime {
             takeover: Arc::new(HubTakeoverState::new(hub)),
             assets,
             bindings,
+            cancellations,
         }
     }
 
@@ -76,6 +80,7 @@ impl AndroidRuntime {
         settings: FileSettingsStore,
         cache: EnvCacheDir,
         frames: FileFrameStore,
+        cancellations: Arc<crate::exec_registry::ExecRegistry>,
     ) -> Self {
         let hub = Arc::new(FrameHub::new());
         let source = AndroidLiveSource::new(
@@ -94,7 +99,16 @@ impl AndroidRuntime {
             takeover: Arc::new(HubTakeoverState::new(hub)),
             assets,
             bindings,
+            cancellations,
         }
+    }
+
+    /// 取本次工具调用的取消令牌(桥下发的 `_starhubExecId` → 已登记的令牌)。
+    pub fn cancellation(
+        &self,
+        params: &serde_json::Value,
+    ) -> starhub_domain_ssh::cancellation::Cancellation {
+        self.cancellations.token(params)
     }
 
     /// 管理器(设置页清 adb 缓存 / UI 命令用)。
@@ -118,7 +132,15 @@ impl AndroidRuntime {
     }
 
     /// 装配执行上下文。
-    pub fn context<'a>(&'a self, session_id: &'a str) -> starhub_domain_android::Android<'a> {
+    ///
+    /// `cancellation` 是本次调用的「停止生成」令牌(方法面从共享登记表取):
+    /// adb 执行处 select 它,取消即杀掉子进程(android_pull/push/exec 最长可跑
+    /// 5-10 分钟,没有它停止信号只能等超时)。
+    pub fn context<'a>(
+        &'a self,
+        session_id: &'a str,
+        cancellation: &'a starhub_domain_ssh::cancellation::Cancellation,
+    ) -> starhub_domain_android::Android<'a> {
         starhub_domain_android::Android {
             manager: &self.manager,
             adb: &self.adb,
@@ -128,6 +150,7 @@ impl AndroidRuntime {
             live: &self.live,
             takeover: self.takeover.as_ref(),
             session_id,
+            cancellation,
         }
     }
 }

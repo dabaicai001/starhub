@@ -286,6 +286,7 @@ mod tests {
             sink,
             Arc::new(MemoryKnownHostsStore::default()),
             Arc::new(crate::bindings::SessionBindings::new()),
+            crate::exec_registry::ExecRegistry::new(),
         )
     }
 

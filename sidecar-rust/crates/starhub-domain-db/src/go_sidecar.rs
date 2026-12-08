@@ -19,6 +19,8 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::{mpsc, oneshot};
 
+use starhub_domain_ssh::cancellation::{Cancellation, EXEC_ABORTED_MESSAGE};
+
 const DEFAULT_RPC_TIMEOUT: Duration = Duration::from_secs(120);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 /// sidecar 单行响应上限,超出即判定进程异常并重建,防止异常输出打爆内存。
@@ -467,6 +469,32 @@ impl GoSidecar {
         params: serde_json::Value,
         timeout: Duration,
     ) -> Result<serde_json::Value, String> {
+        self.call_inner(method, params, timeout, None).await
+    }
+
+    /// 可被「停止生成」打断的调用:取消时立即以 [`EXEC_ABORTED_MESSAGE`] 失败。
+    ///
+    /// Go sidecar 的 RPC 面只有 `id/method/params`,没有请求级取消通道,所以这一跳
+    /// 能做的是**不再等**:在途表条目摘掉、结果丢弃,用户与模型立刻拿到「已停止」。
+    /// 下游怎么收尾由执行器负责(`executors::cleanup_after_abort` 会在后台发
+    /// disconnect,关掉客户端/连接池,正在跑的查询随传输关闭而失败)。
+    pub async fn call_cancellable(
+        &self,
+        method: &str,
+        params: serde_json::Value,
+        cancellation: &Cancellation,
+    ) -> Result<serde_json::Value, String> {
+        self.call_inner(method, params, DEFAULT_RPC_TIMEOUT, Some(cancellation))
+            .await
+    }
+
+    async fn call_inner(
+        &self,
+        method: &str,
+        params: serde_json::Value,
+        timeout: Duration,
+        cancellation: Option<&Cancellation>,
+    ) -> Result<serde_json::Value, String> {
         // 先在独立作用域取锁,避免 std MutexGuard 跨 await 持有(非 Send)
         let existing_tx = { self.tx.lock().map_err(|e| e.to_string())?.clone() };
         let tx = match existing_tx {
@@ -501,11 +529,31 @@ impl GoSidecar {
             return Err("Go sidecar not running".to_string());
         }
 
-        let response = match tokio::time::timeout(timeout, response_rx).await {
-            Ok(result) => {
+        // 取消 vs 超时 vs 应答:三者竞速。取消分支必须排在超时之前(biased),
+        // 否则用户点了停止还要等满超时才回。
+        let settle = async {
+            match cancellation {
+                Some(token) => {
+                    tokio::select! {
+                        biased;
+                        _ = token.cancelled() => Err(EXEC_ABORTED_MESSAGE.to_string()),
+                        outcome = tokio::time::timeout(timeout, response_rx) => Ok(outcome),
+                    }
+                }
+                None => Ok(tokio::time::timeout(timeout, response_rx).await),
+            }
+        }
+        .await;
+
+        let response = match settle {
+            Err(aborted) => {
+                self.pending.lock().await.remove(&request_id);
+                return Err(aborted);
+            }
+            Ok(Ok(result)) => {
                 result.map_err(|_| "Failed to receive Go sidecar response".to_string())??
             }
-            Err(_) => {
+            Ok(Err(_)) => {
                 self.pending.lock().await.remove(&request_id);
                 return Err(format!(
                     "Go sidecar RPC timed out after {} seconds",
@@ -585,5 +633,68 @@ mod tests {
         // 假 sidecar 按调用递增生成 connId;这里只验证形状(前缀 + 序号)
         let conn_id = connected["connId"].as_str().expect("connId string");
         assert!(conn_id.starts_with("mysql-conn-"), "{conn_id}");
+    }
+
+    /// 停止生成:在途 RPC 必须被令牌打断,而不是等满它的超时。
+    ///
+    /// 这是 ES「停不下来」的最小复现:改之前 `call` 只会 `timeout(timeout, rx)`,
+    /// 令牌根本没人看——用户点停止,回合要等到 Go 侧答完(最多 120s)才结束。
+    #[tokio::test]
+    async fn cancellable_call_stops_waiting_when_the_token_fires() {
+        let Ok((python, args)) = fake_go_sidecar_command() else {
+            eprintln!("skip: fake Go sidecar fixture not found");
+            return;
+        };
+        let sidecar = Arc::new(GoSidecar::with_command(python, args));
+        let cancellation = Cancellation::default();
+        let started = std::time::Instant::now();
+        let call = {
+            let sidecar = Arc::clone(&sidecar);
+            let cancellation = cancellation.clone();
+            tokio::spawn(async move {
+                sidecar
+                    .call_cancellable(
+                        "db.es.search",
+                        // 假 sidecar 按 `_delayMs` 睡 5s 再应答
+                        serde_json::json!({ "connId": "es-conn-1", "_delayMs": 5000 }),
+                        &cancellation,
+                    )
+                    .await
+            })
+        };
+        // 让请求真的进到「等应答」那一步,再点停止
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        cancellation.cancel();
+        let error = call.await.expect("task joins").expect_err("取消后必须失败");
+        assert_eq!(error, EXEC_ABORTED_MESSAGE);
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(3),
+            "取消必须立刻返回,不等 5s 的假应答(实际 {:?})",
+            started.elapsed()
+        );
+    }
+
+    /// 没有令牌的调用(旧宿主 / UI 面)不受影响:照常拿到结果。
+    #[tokio::test]
+    async fn plain_calls_ignore_an_unused_token() {
+        let Ok((python, args)) = fake_go_sidecar_command() else {
+            eprintln!("skip: fake Go sidecar fixture not found");
+            return;
+        };
+        let sidecar = GoSidecar::with_command(python, args);
+        let cancellation = Cancellation::default();
+        let result = sidecar
+            .call_cancellable(
+                "db.es.listIndices",
+                serde_json::json!({ "connId": "es-conn-1" }),
+                &cancellation,
+            )
+            .await
+            .expect("未取消的调用照常返回");
+        assert_eq!(
+            result.as_array().map(Vec::len),
+            Some(2),
+            "假 sidecar 的两个索引:{result}"
+        );
     }
 }

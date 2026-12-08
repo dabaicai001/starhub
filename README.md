@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.153.3-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.153.4-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,11 +59,13 @@
 
 ## 当前版本
 
-### v0.153.3 (2026-12-08)
-- 🐛 Ubuntu 22.04 / Debian 12 等低 glibc 发行版装完起不来:Linux 的 Rust sidecar 此前在 ubuntu-24.04(glibc 2.39)runner 上以默认 gnu 目标构建,二进制 verneed 引用 `GLIBC_2.38` / `GLIBC_2.39`,22.04(glibc 2.35)启动即 `version 'GLIBC_2.39' not found`,bridge 的 fail-loud 设计让插件加载整体失败。Linux 构建改为注入 musl 静态目标(`x86_64-unknown-linux-musl`,ARM64 CI 同理走 `aarch64-unknown-linux-musl`),与 Go sidecar 的 `CGO_ENABLED=0` 对齐:两个 sidecar 都零 libc 依赖,发布物不再绑任何发行版的 glibc。
-- 🐛 顺手拔掉从未用到的 `aws-lc-sys`:`tokio-rustls` 的默认特性把 `aws_lc_rs`(经 rustls 默认特性,cmake 构建 C 加密库)拉进依赖图,而二进制里实际只用 ring——reqwest 走 ring 兜底、web_gateway 显式指定 ring provider。改为 `default-features = false`(复刻 default 的 logging/tls12 再加 ring)后,`aws-lc-sys` / `aws-lc-rs` / `cmake` / `pkg-config` / `jobserver` 整链移出 `Cargo.lock`(纯删 64 行、零版本变动),也消除了 rustls「双 provider 时 `ClientConfig::builder()` panic、连接 task 静默断流」的隐患(踩坑 #14 的复发条件)。
-- 🔧 `scripts/cargo-sidecar.mjs`:Linux 的 `build` 一律注入 musl 目标并幂等预装 rustup target,未知架构拒绝静默回退 gnu;`scripts/build-plugin-bundle.mjs` 缺省只认 musl 目录的 Rust 产物,打包机上的旧 gnu release 没有静默装回的路径。
-- 🔧 CI:Linux 任务先装 `musl-tools`(ring 的 C 汇编走 musl-gcc);`dsh-compatibility.yml` 每日冒烟加 `ubuntu-22.04` 矩阵,低 glibc 发行版从此每天实测,Rust sidecar 若退回动态链接会在 22.04 上第一时间红。
+### v0.153.4 (2026-12-08)
+- 🐛 **AI 执行 ES/DB/Redis/Docker 命令「停止不了」**:「停止生成」的取消链此前只接到了 SSH 域——取消令牌登记表挂在 `SshRuntime` 上,DB/Redis/ES/Docker 的 15 个方法走 `DbRuntime` → `GoSidecar`,既拿不到令牌也没有任何 select 它的等待点,`abort_exec` 对它们永远返回「未知或已结束的 exec_id」,工作线程只能等满 Go 客户端的 120s RPC 超时(表现:点了停止,回合还要等一大截,然后自己结束)。修复:取消登记表提到全域共享的 `ExecRegistry`(SSH / DB / Android 注入同一实例),`GoSidecar::call_cancellable` 让「令牌 / 超时 / 应答」三路竞速,`connect_sidecar` 与 4 个执行器一路把令牌传下去;命中取消时清理(disconnect)转后台,不影响「立刻回」,同时借它关掉下游连接中断在跑的查询。
+- 🐛 **Android 工具同样停不下来**:`Adb` 新增 `raw_cancellable` / `shell_cancellable`(默认实现忽略令牌,测试替身与直播预览泵照旧),`LocalAdb` 在取消时**杀掉 adb 子进程**(`kill_on_drop`);20 个工具路径全部改走可取消版本——`android_pull/push/exec` 最长可跑 5-10 分钟,之前只能等超时。
+- 🐛 统一「用户停止」的错误文本(`EXEC_ABORTED_MESSAGE`,SSH / DB / Android / 派发前排队检查共用一份),桥与面板照旧按 `[EXEC_ABORTED]` 前缀判定。
+- ✅ Rust:`go_sidecar::cancellable_call_stops_waiting_when_the_token_fires`、`exec_registry` 登记/回收四例、`exec_contract::stopping_a_running_adb_command_returns_the_abort_message`;协议级 `in_flight_es_search_stops_immediately_on_exec_abort`(真二进制 + 假 Go sidecar)。
+- ✅ `npm run verify:ai-cancel` 增加第 4 条断言:在途 ES 查询点停止立刻返回 `[EXEC_ABORTED]`,且停止后 ES 链路仍然可用。
+- 🔧 工作台的 UI 面调用(`ui.db_es_*` 等)仍只停到 HTTP 层:超时/断开时会发 `starhub/exec.abort`,但 UI 方法没有登记执行身份,sidecar 侧不会中断(面板已由 `Promise.race` 恢复,残留请求自行结束)。彻底对齐 AI 面需要给 `ui.*` 也带执行身份,已记入踩坑 #86 的后续硬约束。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 

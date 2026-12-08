@@ -11,7 +11,8 @@ use starhub_domain_android::exec::{execute, ANDROID_TOOLS};
 use starhub_domain_android::keys::parse_devices;
 use starhub_domain_android::store::{FrameStore, ReplayFrame};
 use starhub_domain_android::{
-    Android, BoxFuture, CacheDir, LiveLauncher, SettingsStore, TakeoverState,
+    Android, BoxFuture, CacheDir, Cancellation, LiveLauncher, SettingsStore, TakeoverState,
+    EXEC_ABORTED_MESSAGE,
 };
 
 // ---------- 假 seam ----------
@@ -207,6 +208,8 @@ fn android_in_temp(label: &str) -> (Android<'static>, std::path::PathBuf) {
     let takeover: &'static mut dyn TakeoverState = Box::leak(Box::new(NoTakeover));
     let manager: &'static mut starhub_domain_android::AndroidManager =
         Box::leak(Box::new(starhub_domain_android::AndroidManager::new()));
+    // 停止令牌:工具契约用例不点停止,给一个永不取消的默认令牌。
+    let cancellation: &'static Cancellation = Box::leak(Box::new(Cancellation::default()));
     let android = Android {
         manager,
         adb,
@@ -216,6 +219,7 @@ fn android_in_temp(label: &str) -> (Android<'static>, std::path::PathBuf) {
         live,
         takeover,
         session_id: "session-1",
+        cancellation,
     };
     (android, dir)
 }
@@ -373,6 +377,7 @@ async fn takeover_blocks_write_operations() {
         live: android.live,
         takeover: taking,
         session_id: "session-1",
+        cancellation: android.cancellation,
     };
     let err = execute(&context, "android_tap", &json!({ "x": 1, "y": 2 }))
         .await
@@ -412,4 +417,79 @@ async fn replay_lists_frames_for_the_serial() {
 fn unknown_tool_is_a_loud_error() {
     let devices = parse_devices("List of devices attached\n");
     assert!(devices.is_empty());
+}
+
+// ---------- 停止生成(请求级取消) ----------
+
+/// 只在「可取消路径」阻塞的假 adb:证明工具体走的是 `raw_cancellable` /
+/// `shell_cancellable`,而不是把令牌丢掉直接调 `raw`。
+struct BlockingAdb;
+
+impl Adb for BlockingAdb {
+    fn raw<'a>(
+        &'a self,
+        _adb: &'a str,
+        _serial: Option<&'a str>,
+        _args: &'a [String],
+        _timeout_secs: u64,
+    ) -> BoxFuture<'a, Result<(Vec<u8>, String, i32), String>> {
+        // 不可取消路径:立刻成功(工具体若误用它,取消用例就会「正常结束」)
+        Box::pin(async move { Ok((b"ok".to_vec(), String::new(), 0)) })
+    }
+
+    fn raw_cancellable<'a>(
+        &'a self,
+        _adb: &'a str,
+        _serial: Option<&'a str>,
+        _args: &'a [String],
+        _timeout_secs: u64,
+        cancellation: &'a Cancellation,
+    ) -> BoxFuture<'a, Result<(Vec<u8>, String, i32), String>> {
+        Box::pin(async move {
+            cancellation.cancelled().await;
+            Err(EXEC_ABORTED_MESSAGE.to_string())
+        })
+    }
+}
+
+#[tokio::test]
+async fn stopping_a_running_adb_command_returns_the_abort_message() {
+    let adb: &'static mut dyn Adb = Box::leak(Box::new(BlockingAdb));
+    let settings: &'static mut dyn SettingsStore = Box::leak(Box::new(StubSettings));
+    let cache: &'static mut dyn CacheDir = Box::leak(Box::new(TempCache(std::env::temp_dir())));
+    let frames: &'static mut dyn FrameStore = Box::leak(Box::new(MemoryFrames::default()));
+    let live: &'static mut dyn LiveLauncher = Box::leak(Box::new(NoLive));
+    let takeover: &'static mut dyn TakeoverState = Box::leak(Box::new(NoTakeover));
+    let manager: &'static mut starhub_domain_android::AndroidManager =
+        Box::leak(Box::new(starhub_domain_android::AndroidManager::new()));
+    let cancellation: &'static Cancellation = Box::leak(Box::new(Cancellation::default()));
+    let android = Android {
+        manager,
+        adb,
+        settings,
+        cache,
+        frames,
+        live,
+        takeover,
+        session_id: "session-1",
+        cancellation,
+    };
+    grant(&android).await;
+
+    let executor = {
+        let cancellation = cancellation.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            cancellation.cancel();
+        })
+    };
+    let error = execute(
+        &android,
+        "android_exec",
+        &json!({ "command": "sleep 600", "timeoutSec": 600 }),
+    )
+    .await
+    .expect_err("停止后必须失败");
+    executor.await.expect("cancel task");
+    assert_eq!(error, EXEC_ABORTED_MESSAGE);
 }

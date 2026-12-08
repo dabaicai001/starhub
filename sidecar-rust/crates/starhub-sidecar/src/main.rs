@@ -33,6 +33,7 @@ use starhub_sidecar::android_runtime::AndroidRuntime;
 use starhub_sidecar::bindings::SessionBindings;
 use starhub_sidecar::bridge::{self, BridgeState};
 use starhub_sidecar::db_runtime::DbRuntime;
+use starhub_sidecar::exec_registry::ExecRegistry;
 use starhub_sidecar::jsonrpc::{InboundFrame, OutboundNotification, OutboundResponse};
 use starhub_sidecar::known_hosts_store::FileKnownHostsStore;
 use starhub_sidecar::methods;
@@ -98,7 +99,7 @@ fn handle_frame(frame: &InboundFrame, ctx: &FrameContext) -> Option<OutboundResp
                 && ctx.ssh.cancellation(&params).is_cancelled()
             {
                 Err(starhub_sidecar::jsonrpc::RpcError::internal(
-                    "[EXEC_ABORTED] Operation cancelled by user",
+                    starhub_domain_ssh::cancellation::EXEC_ABORTED_MESSAGE,
                 ))
             } else if method == EXEC_ABORT_METHOD {
                 // 停止生成:中断在途 exec(以请求形态调用时同样受理,便于对端确认)
@@ -231,10 +232,17 @@ fn main() {
         }
     };
     let sink: Arc<dyn EventSink> = Arc::new(NotificationSink);
-    // 资产存储 / known_hosts / 会话绑定在 SSH 与 DB 两个域之间共享:
-    // 同一份资产存档、同一份 TOFU 策略、同一份「会话 → 资产」绑定。
+    // 资产存储 / known_hosts / 会话绑定 / 取消登记在 SSH 与 DB 两个域之间共享:
+    // 同一份资产存档、同一份 TOFU 策略、同一份「会话 → 资产」绑定,以及同一份
+    // 「这一次调用的停止令牌」——停止信号必须对两个域同样生效(ES/DB 曾经因为
+    // 各持一份登记表而停不下来)。
     let bindings = Arc::new(SessionBindings::new());
-    let ssh = match SshRuntime::from_env(Arc::clone(&sink), Arc::clone(&bindings)) {
+    let cancellations = ExecRegistry::new();
+    let ssh = match SshRuntime::from_env(
+        Arc::clone(&sink),
+        Arc::clone(&bindings),
+        Arc::clone(&cancellations),
+    ) {
         Ok(ssh) => Arc::new(ssh),
         Err(error) => {
             eprintln!("starhub-sidecar-rust: 资产存储初始化失败: {error}");
@@ -247,6 +255,7 @@ fn main() {
         Arc::new(starhub_domain_db::GoSidecar::new()),
         Arc::clone(&known_hosts),
         Arc::clone(&bindings),
+        Arc::clone(&cancellations),
     ));
     // 直播/接管帧出口(M3):帧枢纽先建,Android 域与它共享同一处授权/接管/通道。
     // 直播不再是窗口面——scrcpy H.264 / 截图轮询经本地 WS 推给壳内面板。
@@ -275,6 +284,7 @@ fn main() {
         Arc::clone(&sink),
         Arc::clone(&live_hub),
         live.android().clone(),
+        Arc::clone(&cancellations),
     ));
     let bridge_state = Arc::new(BridgeState::default());
     let ui_state = Arc::new(UiRuntime::from_env());

@@ -104,10 +104,16 @@ pub async fn db_query_method(runtime: &DbRuntime, params: &Value) -> Result<Valu
         AssetResolution::Hard(error) => return Err(error),
     };
     let args = tool_args(params);
-    let text =
-        starhub_domain_db::execute_db_query(runtime.go_sidecar(), &asset_type, &config, &args)
-            .await
-            .map_err(domain_error)?;
+    let cancellation = runtime.cancellation(params);
+    let text = starhub_domain_db::execute_db_query(
+        runtime.go_sidecar(),
+        &asset_type,
+        &config,
+        &args,
+        &cancellation,
+    )
+    .await
+    .map_err(domain_error)?;
     Ok(json!({ "text": text }))
 }
 
@@ -122,9 +128,11 @@ pub async fn redis_exec_method(runtime: &DbRuntime, params: &Value) -> Result<Va
         AssetResolution::Hard(error) => return Err(error),
     };
     let args = tool_args(params);
-    let text = starhub_domain_db::execute_redis(runtime.go_sidecar(), &config, &args)
-        .await
-        .map_err(domain_error)?;
+    let cancellation = runtime.cancellation(params);
+    let text =
+        starhub_domain_db::execute_redis(runtime.go_sidecar(), &config, &args, &cancellation)
+            .await
+            .map_err(domain_error)?;
     Ok(json!({ "text": text }))
 }
 
@@ -140,9 +148,11 @@ async fn es(runtime: &DbRuntime, name: &str, params: &Value) -> Result<Value, Rp
         AssetResolution::Hard(error) => return Err(error),
     };
     let args = tool_args(params);
-    let text = starhub_domain_db::execute_es(runtime.go_sidecar(), &config, name, &args)
-        .await
-        .map_err(domain_error)?;
+    let cancellation = runtime.cancellation(params);
+    let text =
+        starhub_domain_db::execute_es(runtime.go_sidecar(), &config, name, &args, &cancellation)
+            .await
+            .map_err(domain_error)?;
     Ok(json!({ "text": text }))
 }
 
@@ -213,6 +223,7 @@ async fn docker(runtime: &DbRuntime, name: &str, params: &Value) -> Result<Value
     };
     let args = tool_args(params);
     let docker_ssh = resolve_docker_ssh(runtime, &config).map_err(domain_error)?;
+    let cancellation = runtime.cancellation(params);
     let text = starhub_domain_db::execute_docker(
         runtime.go_sidecar(),
         &config,
@@ -220,6 +231,7 @@ async fn docker(runtime: &DbRuntime, name: &str, params: &Value) -> Result<Value
         &args,
         docker_ssh.as_ref(),
         runtime.known_hosts(),
+        &cancellation,
     )
     .await
     .map_err(domain_error)?;
@@ -302,6 +314,7 @@ mod tests {
             Arc::new(go),
             Arc::clone(&known_hosts),
             Arc::clone(&bindings),
+            crate::exec_registry::ExecRegistry::new(),
         ));
         (runtime, dir)
     }
@@ -436,6 +449,7 @@ mod tests {
             Arc::new(NoopSink),
             Arc::new(MemoryKnownHostsStore::default()),
             Arc::clone(runtime.bindings()),
+            crate::exec_registry::ExecRegistry::new(),
         );
         let result = crate::methods::ssh::ssh_exec_method(
             &ssh_runtime,

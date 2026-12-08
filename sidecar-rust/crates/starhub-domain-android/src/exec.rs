@@ -82,8 +82,7 @@ async fn type_text(
 ) -> Result<String, String> {
     if is_ascii_input(text) {
         android
-            .adb
-            .shell(
+            .adb_shell(
                 adb,
                 serial,
                 &format!("input text {}", sh_quote(&escape_input_text(text))),
@@ -93,8 +92,7 @@ async fn type_text(
         return Ok(format!("已输入 {} 字符", text.chars().count()));
     }
     let pm = android
-        .adb
-        .shell(adb, serial, "pm path com.android.adbkeyboard", 15)
+        .adb_shell(adb, serial, "pm path com.android.adbkeyboard", 15)
         .await
         .unwrap_or_default();
     if !pm.contains("package:") {
@@ -105,8 +103,7 @@ async fn type_text(
             .to_string());
     }
     android
-        .adb
-        .shell(
+        .adb_shell(
             adb,
             serial,
             &format!("am broadcast -a ADB_INPUT_TEXT --es msg {}", sh_quote(text)),
@@ -122,8 +119,7 @@ async fn type_text(
 /// exec-out screencap → PNG 字节(含 CRLF 修复)。
 async fn capture_png(android: &Android<'_>, adb: &str, serial: &str) -> Result<Vec<u8>, String> {
     let (stdout, stderr, code) = android
-        .adb
-        .raw(
+        .adb_raw(
             adb,
             Some(serial),
             &[
@@ -204,8 +200,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
         "android_list_devices" => {
             let adb = resolve_adb(android.manager, android.settings).await?;
             let (stdout, _, _) = android
-                .adb
-                .raw(&adb, None, &["devices".to_string(), "-l".to_string()], 15)
+                .adb_raw(&adb, None, &["devices".to_string(), "-l".to_string()], 15)
                 .await?;
             let devices = parse_devices(&String::from_utf8_lossy(&stdout));
             if devices.is_empty() {
@@ -235,8 +230,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
                 return Err(format!("设备 serial 非法: {serial_arg:?}"));
             }
             let (stdout, _, _) = android
-                .adb
-                .raw(&adb, None, &["devices".to_string(), "-l".to_string()], 15)
+                .adb_raw(&adb, None, &["devices".to_string(), "-l".to_string()], 15)
                 .await?;
             let devices = parse_devices(&String::from_utf8_lossy(&stdout));
             let ready: Vec<&AdbDevice> = devices.iter().filter(|d| d.state == "device").collect();
@@ -272,8 +266,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
 
             // 探测型号 / Android 版本 / 分辨率(一次 shell 减少往返)
             let probe = android
-                .adb
-                .shell(
+                .adb_shell(
                     &adb,
                     &serial,
                     "getprop ro.product.model; getprop ro.build.version.release; wm size",
@@ -323,8 +316,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
                     );
                 }
                 let (stdout, stderr, exit) = android
-                    .adb
-                    .raw(
+                    .adb_raw(
                         &adb,
                         None,
                         &[
@@ -347,8 +339,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
             }
             if let Some(port) = connect_port {
                 let (stdout, stderr, exit) = android
-                    .adb
-                    .raw(
+                    .adb_raw(
                         &adb,
                         None,
                         &["connect".to_string(), format!("{host}:{port}")],
@@ -376,8 +367,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
         "android_device_status" => {
             let ctx = device_ctx(android, args).await?;
             let out = android
-                .adb
-                .shell(
+                .adb_shell(
                     &ctx.adb,
                     &ctx.serial,
                     "getprop ro.product.model; getprop ro.build.version.release; wm size; dumpsys window | grep -m 1 mCurrentFocus; dumpsys battery | grep -m 1 'level'",
@@ -440,8 +430,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
         "android_current_app" => {
             let ctx = device_ctx(android, args).await?;
             let out = android
-                .adb
-                .shell(
+                .adb_shell(
                     &ctx.adb,
                     &ctx.serial,
                     "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'",
@@ -453,8 +442,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
         "android_ui_tree" => {
             let ctx = device_ctx(android, args).await?;
             let dump = android
-                .adb
-                .shell(
+                .adb_shell(
                     &ctx.adb,
                     &ctx.serial,
                     "mkdir -p /data/local/tmp/starhub && \
@@ -534,8 +522,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
                 format!("input tap {x} {y}")
             };
             android
-                .adb
-                .shell(&ctx.adb, &ctx.serial, &script, 15)
+                .adb_shell(&ctx.adb, &ctx.serial, &script, 15)
                 .await?;
             Ok(format!(
                 "已在 ({x},{y}) {}击",
@@ -568,8 +555,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
             )
             .await;
             android
-                .adb
-                .shell(
+                .adb_shell(
                     &ctx.adb,
                     &ctx.serial,
                     &format!("input swipe {x1} {y1} {x2} {y2} {ms}"),
@@ -598,8 +584,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
             )
             .await;
             android
-                .adb
-                .shell(
+                .adb_shell(
                     &ctx.adb,
                     &ctx.serial,
                     &format!("input swipe {x1} {y1} {x2} {y2} 250"),
@@ -633,8 +618,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
             )
             .await;
             android
-                .adb
-                .shell(&ctx.adb, &ctx.serial, &format!("input keyevent {code}"), 15)
+                .adb_shell(&ctx.adb, &ctx.serial, &format!("input keyevent {code}"), 15)
                 .await?;
             Ok(format!("已按键 {code}"))
         }
@@ -653,8 +637,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
             )
             .await;
             let out = android
-                .adb
-                .shell(
+                .adb_shell(
                     &ctx.adb,
                     &ctx.serial,
                     &format!(
@@ -691,8 +674,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
                 return Err(format!("本机目录不存在: {local_dir}"));
             }
             let (stdout, stderr, code) = android
-                .adb
-                .raw(
+                .adb_raw(
                     &ctx.adb,
                     Some(&ctx.serial),
                     &[
@@ -733,8 +715,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
                     return Err(format!("本机文件不存在: {local}"));
                 }
                 let (stdout, stderr, code) = android
-                    .adb
-                    .raw(
+                    .adb_raw(
                         &ctx.adb,
                         Some(&ctx.serial),
                         &[
@@ -767,8 +748,7 @@ pub async fn execute(android: &Android<'_>, name: &str, args: &Value) -> Result<
                 .unwrap_or(60)
                 .clamp(1, 600) as u64;
             let (stdout, stderr, code) = android
-                .adb
-                .raw(
+                .adb_raw(
                     &ctx.adb,
                     Some(&ctx.serial),
                     &["shell".to_string(), command.to_string()],

@@ -30,11 +30,16 @@ struct Sidecar {
 impl Sidecar {
     /// Spawn the binary with an empty asset store in a throwaway directory.
     fn spawn() -> Self {
-        Self::spawn_inner(None)
+        Self::spawn_inner(None, Vec::new())
     }
 
     /// Spawn with a seeded asset store and the fake Go sidecar wired in.
     fn spawn_with_fake_go_sidecar(assets: &str) -> Self {
+        Self::spawn_with_fake_go_sidecar_env(assets, Vec::new())
+    }
+
+    /// 同上,但给子进程追加环境变量(假 Go sidecar 据此把某个方法变慢)。
+    fn spawn_with_fake_go_sidecar_env(assets: &str, extra_env: Vec<(String, String)>) -> Self {
         let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("..")
             .join("starhub-domain-db")
@@ -45,10 +50,10 @@ impl Sidecar {
             .expect("fake Go sidecar fixture resolves");
         let (program, args) = python_interpreter();
         let wrapper = write_wrapper(&fixture, &program, &args);
-        Self::spawn_inner(Some((assets.to_string(), wrapper)))
+        Self::spawn_inner(Some((assets.to_string(), wrapper)), extra_env)
     }
 
-    fn spawn_inner(config: Option<(String, PathBuf)>) -> Self {
+    fn spawn_inner(config: Option<(String, PathBuf)>, extra_env: Vec<(String, String)>) -> Self {
         let unique = format!(
             "starhub-sidecar-it-{}-{}",
             std::process::id(),
@@ -76,6 +81,9 @@ impl Sidecar {
             .stderr(Stdio::piped());
         if let Some((_, wrapper)) = &config {
             command.env("STARHUB_GO_SIDECAR", wrapper);
+        }
+        for (key, value) in &extra_env {
+            command.env(key, value);
         }
         let child = command.spawn().expect("sidecar binary spawns");
         Self { child, _dir: dir }
@@ -544,6 +552,51 @@ fn db_methods_roundtrip_through_the_real_binary() {
         .as_str()
         .unwrap()
         .contains("SELECT 切库不会保留"));
+}
+
+/// 停止生成(v0.153.4):在途的 ES 查询必须被 `starhub/exec.abort` 打断。
+///
+/// 改之前的病灶:DB/Redis/ES/Docker 方法只把 Go RPC `await` 到底,取消令牌
+/// 登记了却没人看 —— 用户点停止,回合要等 Go 侧答完(最长 120s)才结束,
+/// 表现就是「ES 命令停不下来」。这条用例用「假 Go sidecar 故意睡 5s」把
+/// 那个等待放大,断言停止后**立刻**收到 `[EXEC_ABORTED]`。
+#[test]
+fn in_flight_es_search_stops_immediately_on_exec_abort() {
+    let mut sidecar = Sidecar::spawn_with_fake_go_sidecar_env(
+        DB_ASSETS,
+        vec![
+            (
+                "FAKE_GO_DELAY_METHOD".to_string(),
+                "db.es.search".to_string(),
+            ),
+            ("FAKE_GO_DELAY_MS".to_string(), "5000".to_string()),
+        ],
+    );
+    sidecar.send(
+        r#"{"jsonrpc":"2.0","id":"es-abort-1","method":"es_search","params":{"assetId":"es-1","index":"logs","query":"{\"query\":{\"match_all\":{}}}","_starhubExecId":"host-exec-1"}}"#,
+    );
+    // 等它真正进到「等 Go 应答」那一步,停止才是对在途调用生效
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    let stopped_at = std::time::Instant::now();
+    sidecar.send(
+        r#"{"jsonrpc":"2.0","method":"starhub/exec.abort","params":{"execId":"host-exec-1"}}"#,
+    );
+    let response = read_response(&mut sidecar.child);
+    let elapsed = stopped_at.elapsed();
+    let value: serde_json::Value = serde_json::from_str(&response).expect("response parses");
+    assert_eq!(value["id"], "es-abort-1", "{response}");
+    assert_eq!(value["error"]["code"], -32603, "{response}");
+    assert!(
+        value["error"]["message"]
+            .as_str()
+            .expect("message")
+            .contains("[EXEC_ABORTED]"),
+        "{response}"
+    );
+    assert!(
+        elapsed < std::time::Duration::from_secs(3),
+        "停止必须立刻回到宿主,不能等 Go 侧那 5s 的应答(实际 {elapsed:?})"
+    );
 }
 
 #[test]

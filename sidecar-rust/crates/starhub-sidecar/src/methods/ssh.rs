@@ -160,6 +160,7 @@ mod tests {
             Arc::new(NoopSink),
             Arc::new(MemoryKnownHostsStore::default()),
             Arc::new(crate::bindings::SessionBindings::new()),
+            crate::exec_registry::ExecRegistry::new(),
         ));
         (runtime, dir)
     }

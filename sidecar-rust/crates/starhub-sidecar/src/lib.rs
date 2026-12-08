@@ -33,6 +33,7 @@ pub mod audit_store;
 pub mod bindings;
 pub mod bridge;
 pub mod db_runtime;
+pub mod exec_registry;
 pub mod jsonrpc;
 pub mod known_hosts_store;
 pub mod live_runtime;

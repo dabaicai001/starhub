@@ -5,6 +5,10 @@
 
 use crate::manager::AndroidManager;
 use crate::{BoxFuture, SettingsStore};
+use starhub_domain_ssh::cancellation::{Cancellation, EXEC_ABORTED_MESSAGE};
+
+/// 一次 adb 执行的产物:(stdout 字节, stderr 文本, exit code)。
+pub type AdbOutput = (Vec<u8>, String, i32);
 
 /// adb 命令执行(注入点)。
 pub trait Adb: Send + Sync {
@@ -15,7 +19,7 @@ pub trait Adb: Send + Sync {
         serial: Option<&'a str>,
         args: &'a [String],
         timeout_secs: u64,
-    ) -> BoxFuture<'a, Result<(Vec<u8>, String, i32), String>>;
+    ) -> BoxFuture<'a, Result<AdbOutput, String>>;
 
     /// adb shell 便利封装:返回 stdout 文本;非零退出带 stderr 报错。
     fn shell<'a>(
@@ -32,6 +36,50 @@ pub trait Adb: Send + Sync {
                     Some(serial),
                     &["shell".to_string(), script.to_string()],
                     timeout_secs,
+                )
+                .await?;
+            let text = String::from_utf8_lossy(&stdout).to_string();
+            if code != 0 {
+                return Err(format!("adb shell 失败(exit {code}): {}", stderr.trim()));
+            }
+            Ok(text)
+        })
+    }
+
+    /// 可取消的执行(AI 工具路径):令牌取消时**杀掉 adb 子进程**并以
+    /// [`EXEC_ABORTED_MESSAGE`] 失败。
+    ///
+    /// 默认实现忽略令牌(等于老行为):测试替身与直播预览泵走这条——预览轮询
+    /// 不属于「停止生成」的语义范围。真实进程由 [`LocalAdb`] 覆盖实现。
+    fn raw_cancellable<'a>(
+        &'a self,
+        adb: &'a str,
+        serial: Option<&'a str>,
+        args: &'a [String],
+        timeout_secs: u64,
+        cancellation: &'a Cancellation,
+    ) -> BoxFuture<'a, Result<AdbOutput, String>> {
+        let _ = cancellation;
+        self.raw(adb, serial, args, timeout_secs)
+    }
+
+    /// [`Adb::shell`] 的可取消版本。
+    fn shell_cancellable<'a>(
+        &'a self,
+        adb: &'a str,
+        serial: &'a str,
+        script: &'a str,
+        timeout_secs: u64,
+        cancellation: &'a Cancellation,
+    ) -> BoxFuture<'a, Result<String, String>> {
+        Box::pin(async move {
+            let (stdout, stderr, code) = self
+                .raw_cancellable(
+                    adb,
+                    Some(serial),
+                    &["shell".to_string(), script.to_string()],
+                    timeout_secs,
+                    cancellation,
                 )
                 .await?;
             let text = String::from_utf8_lossy(&stdout).to_string();
@@ -65,37 +113,83 @@ impl Adb for LocalAdb {
         serial: Option<&'a str>,
         args: &'a [String],
         timeout_secs: u64,
-    ) -> BoxFuture<'a, Result<(Vec<u8>, String, i32), String>> {
-        Box::pin(async move {
-            let mut cmd = tokio::process::Command::new(adb);
-            if let Some(serial) = serial {
-                cmd.arg("-s").arg(serial);
-            }
-            cmd.args(args);
-            // tokio Command 自带 creation_flags 方法(无需 CommandExt import)。
-            #[cfg(target_os = "windows")]
-            {
-                const CREATE_NO_WINDOW: u32 = 0x08000000;
-                cmd.creation_flags(CREATE_NO_WINDOW);
-            }
-            let result =
-                tokio::time::timeout(std::time::Duration::from_secs(timeout_secs), cmd.output())
-                    .await;
-            let output = match result {
-                Ok(Ok(output)) => output,
-                Ok(Err(error)) if error.kind() == std::io::ErrorKind::NotFound => {
-                    return Err(adb_missing_guidance());
-                }
-                Ok(Err(error)) => return Err(format!("adb 执行失败: {error}")),
-                Err(_) => return Err(format!("adb 命令超时({timeout_secs}s)")),
-            };
-            Ok((
-                output.stdout,
-                String::from_utf8_lossy(&output.stderr).to_string(),
-                output.status.code().unwrap_or(-1),
-            ))
-        })
+    ) -> BoxFuture<'a, Result<AdbOutput, String>> {
+        Box::pin(run_local_adb(adb, serial, args, timeout_secs, None))
     }
+
+    fn raw_cancellable<'a>(
+        &'a self,
+        adb: &'a str,
+        serial: Option<&'a str>,
+        args: &'a [String],
+        timeout_secs: u64,
+        cancellation: &'a Cancellation,
+    ) -> BoxFuture<'a, Result<AdbOutput, String>> {
+        Box::pin(run_local_adb(
+            adb,
+            serial,
+            args,
+            timeout_secs,
+            Some(cancellation),
+        ))
+    }
+}
+
+/// 真正 spawn adb 的执行体(带可选的「停止生成」令牌)。
+///
+/// 取消语义与 SSH 域对齐:**先杀进程再返回**,不留一个还在手机上跑的 adb。
+/// 这里靠 `kill_on_drop` 实现——取消分支一返回,持有子进程的等待 future 被
+/// drop,进程随之被杀(显式 `start_kill` 与「所有权在等待 future 里」无法共存)。
+async fn run_local_adb(
+    adb: &str,
+    serial: Option<&str>,
+    args: &[String],
+    timeout_secs: u64,
+    cancellation: Option<&Cancellation>,
+) -> Result<AdbOutput, String> {
+    let mut cmd = tokio::process::Command::new(adb);
+    if let Some(serial) = serial {
+        cmd.arg("-s").arg(serial);
+    }
+    cmd.args(args);
+    if cancellation.is_some() {
+        // 只给可取消路径开:取消/超时把子进程一并收掉,不留在后台。
+        cmd.kill_on_drop(true);
+    }
+    // tokio Command 自带 creation_flags 方法(无需 CommandExt import)。
+    #[cfg(target_os = "windows")]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    let child = match cmd.spawn() {
+        Ok(child) => child,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Err(adb_missing_guidance());
+        }
+        Err(error) => return Err(format!("adb 执行失败: {error}")),
+    };
+    let budget = std::time::Duration::from_secs(timeout_secs);
+    let result = match cancellation {
+        None => tokio::time::timeout(budget, child.wait_with_output()).await,
+        Some(token) => {
+            tokio::select! {
+                biased;
+                _ = token.cancelled() => return Err(EXEC_ABORTED_MESSAGE.to_string()),
+                outcome = tokio::time::timeout(budget, child.wait_with_output()) => outcome,
+            }
+        }
+    };
+    let output = match result {
+        Ok(Ok(output)) => output,
+        Ok(Err(error)) => return Err(format!("adb 执行失败: {error}")),
+        Err(_) => return Err(format!("adb 命令超时({timeout_secs}s)")),
+    };
+    Ok((
+        output.stdout,
+        String::from_utf8_lossy(&output.stderr).to_string(),
+        output.status.code().unwrap_or(-1),
+    ))
 }
 
 /// 平台常见 adb 安装位置。
@@ -269,7 +363,7 @@ mod tests {
             serial: Option<&'a str>,
             args: &'a [String],
             _timeout_secs: u64,
-        ) -> BoxFuture<'a, Result<(Vec<u8>, String, i32), String>> {
+        ) -> BoxFuture<'a, Result<AdbOutput, String>> {
             self.calls
                 .lock()
                 .unwrap()

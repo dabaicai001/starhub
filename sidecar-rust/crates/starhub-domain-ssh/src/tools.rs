@@ -234,7 +234,7 @@ pub async fn resolve_user_session(
 ) -> Result<Option<String>, String> {
     tokio::select! {
         biased;
-        _ = ctx.cancellation.cancelled() => Err("[EXEC_ABORTED] Operation cancelled by user".to_string()),
+        _ = ctx.cancellation.cancelled() => Err(crate::cancellation::EXEC_ABORTED_MESSAGE.to_string()),
         result = resolve_user_session_inner(ctx, asset_id, terminal_session) => result,
     }
 }
@@ -429,7 +429,11 @@ pub async fn execute_ssh_status(
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .is_some_and(|terminal| terminal == conn_id);
-    let scope = if page_scoped { "本终端页的连接" } else { "该资产的一条终端连接" };
+    let scope = if page_scoped {
+        "本终端页的连接"
+    } else {
+        "该资产的一条终端连接"
+    };
     Ok(format!(
         "SSH 终端已连接(资产 {asset_id}):命令经{scope}的执行通道运行,不会打扰你的终端。"
     ))

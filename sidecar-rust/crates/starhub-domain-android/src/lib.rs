@@ -28,6 +28,7 @@ pub use adb::{adb_missing_guidance, resolve_adb, Adb};
 pub use exec::{execute, ANDROID_TOOLS};
 pub use keys::AdbDevice;
 pub use manager::AndroidManager;
+pub use starhub_domain_ssh::cancellation::{Cancellation, EXEC_ABORTED_MESSAGE};
 
 use std::future::Future;
 use std::pin::Pin;
@@ -69,11 +70,39 @@ pub struct Android<'a> {
     pub live: &'a dyn LiveLauncher,
     pub takeover: &'a dyn TakeoverState,
     pub session_id: &'a str,
+    /// 本次调用的「停止生成」令牌:adb 执行处 select 它,取消即杀掉子进程。
+    pub cancellation: &'a Cancellation,
 }
 
 impl Android<'_> {
     /// 直播接管中?(便捷转发)。
     pub fn is_takeover(&self, serial: &str) -> bool {
         self.takeover.is_takeover(serial)
+    }
+
+    /// 可取消的 adb 执行(工具路径;参数与 [`adb::Adb::raw`] 一致)。
+    pub async fn adb_raw(
+        &self,
+        adb: &str,
+        serial: Option<&str>,
+        args: &[String],
+        timeout_secs: u64,
+    ) -> Result<(Vec<u8>, String, i32), String> {
+        self.adb
+            .raw_cancellable(adb, serial, args, timeout_secs, self.cancellation)
+            .await
+    }
+
+    /// 可取消的 adb shell(工具路径;参数与 [`adb::Adb::shell`] 一致)。
+    pub async fn adb_shell(
+        &self,
+        adb: &str,
+        serial: &str,
+        script: &str,
+        timeout_secs: u64,
+    ) -> Result<String, String> {
+        self.adb
+            .shell_cancellable(adb, serial, script, timeout_secs, self.cancellation)
+            .await
     }
 }

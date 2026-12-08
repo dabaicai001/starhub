@@ -9,6 +9,23 @@
 
 ---
 
+## [0.153.4] - 2026-12-08
+
+### 修复
+
+- **AI 执行 ES/DB/Redis/Docker 命令「停止不了」**:「停止生成」的取消链此前只接到了 SSH 域——取消令牌登记表挂在 `SshRuntime` 上,DB/Redis/ES/Docker 的 15 个方法走 `DbRuntime` → `GoSidecar`,既拿不到令牌也没有任何 select 它的等待点,`abort_exec` 对它们永远返回「未知或已结束的 exec_id」,工作线程只能等满 Go 客户端的 120s RPC 超时(表现:点了停止,回合还要等一大截,然后自己结束)。修复:取消登记表提到全域共享的 `ExecRegistry`(SSH / DB / Android 注入同一实例),`GoSidecar::call_cancellable` 让「令牌 / 超时 / 应答」三路竞速,`connect_sidecar` 与 4 个执行器一路把令牌传下去;命中取消时清理(disconnect)转后台,不影响「立刻回」,同时借它关掉下游连接中断在跑的查询。
+- **Android 工具同样停不下来**:`Adb` 新增 `raw_cancellable` / `shell_cancellable`(默认实现忽略令牌,测试替身与直播预览泵照旧),`LocalAdb` 在取消时**杀掉 adb 子进程**(`kill_on_drop`);20 个工具路径全部改走可取消版本——`android_pull/push/exec` 最长可跑 5-10 分钟,之前只能等超时。
+- 统一「用户停止」的错误文本(`EXEC_ABORTED_MESSAGE`,SSH / DB / Android / 派发前排队检查共用一份),桥与面板照旧按 `[EXEC_ABORTED]` 前缀判定。
+
+### 测试
+
+- Rust:`go_sidecar::cancellable_call_stops_waiting_when_the_token_fires`、`exec_registry` 登记/回收四例、`exec_contract::stopping_a_running_adb_command_returns_the_abort_message`;协议级 `in_flight_es_search_stops_immediately_on_exec_abort`(真二进制 + 假 Go sidecar)。
+- `npm run verify:ai-cancel` 增加第 4 条断言:在途 ES 查询点停止立刻返回 `[EXEC_ABORTED]`,且停止后 ES 链路仍然可用。
+
+### 已知边界
+
+- 工作台的 UI 面调用(`ui.db_es_*` 等)仍只停到 HTTP 层:超时/断开时会发 `starhub/exec.abort`,但 UI 方法没有登记执行身份,sidecar 侧不会中断(面板已由 `Promise.race` 恢复,残留请求自行结束)。彻底对齐 AI 面需要给 `ui.*` 也带执行身份,已记入踩坑 #86 的后续硬约束。
+
 ## [0.153.3] - 2026-12-08
 
 ### 修复

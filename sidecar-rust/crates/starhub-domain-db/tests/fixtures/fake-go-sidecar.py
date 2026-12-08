@@ -13,7 +13,9 @@ Run standalone (one request per stdin line, one response per stdout line):
     echo '{"id":"1","method":"version","params":{}}' | python fake-go-sidecar.py
 """
 import json
+import os
 import sys
+import time
 
 PROTOCOL_VERSION = 2
 VERSION = "fake-go-sidecar/0.1.0"
@@ -44,9 +46,32 @@ def _next_conn_id(prefix):
     return f"{prefix}-{_CONN_COUNTER['n']}"
 
 
+def _delay_ms(method, params):
+    """测试用的「慢 RPC」:让某个方法在应答前睡一会儿。
+
+    两种注入方式:请求参数里的 `_delayMs`(直接调客户端的单测用;真方法面
+    会过滤未知参数),或环境变量 `FAKE_GO_DELAY_METHOD` + `FAKE_GO_DELAY_MS`
+    (跑真二进制的协议测试用)。「停止生成」的用例必须在 RPC 还在飞的时候
+    点停止,否则命中不了在途取消那条路径。
+    """
+    delay = params.get("_delayMs")
+    if isinstance(delay, (int, float)) and delay > 0:
+        return float(delay)
+    if os.environ.get("FAKE_GO_DELAY_METHOD") == method:
+        try:
+            return float(os.environ.get("FAKE_GO_DELAY_MS", "0"))
+        except ValueError:
+            return 0.0
+    return 0.0
+
+
 def handle(request):
     method = request.get("method")
     params = request.get("params") or {}
+
+    delay = _delay_ms(method, params)
+    if delay > 0:
+        time.sleep(delay / 1000.0)
 
     if method == "version":
         return {"version": VERSION, "protocolVersion": PROTOCOL_VERSION, "methods": METHODS}

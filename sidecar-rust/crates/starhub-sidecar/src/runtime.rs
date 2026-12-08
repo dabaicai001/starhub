@@ -22,6 +22,7 @@ use starhub_domain_ssh::sftp::transfer::TransferManager;
 use starhub_domain_ssh::tools::{AssetSource, ExecTracker};
 
 use crate::assets::AssetStore;
+use crate::exec_registry::ExecRegistry;
 use crate::known_hosts_store::FileKnownHostsStore;
 
 /// sidecar 的资产存储实现 [`AssetSource`](starhub_domain_ssh::tools::AssetSource)。
@@ -47,30 +48,24 @@ pub struct SshRuntime {
     ///
     /// std 锁:register/unregister 在 async 执行体里被调用,持锁期间不 await。
     inflight: std::sync::Mutex<HashMap<String, String>>,
-    requests: Arc<std::sync::Mutex<HashMap<String, Cancellation>>>,
+    /// 请求级取消登记(与 DB / Android 域共享同一份:停止信号对所有域生效)。
+    cancellations: Arc<ExecRegistry>,
 }
 
 /// Removes a request's cancellation state after its worker has settled.
-pub struct PendingExec {
-    requests: Arc<std::sync::Mutex<HashMap<String, Cancellation>>>,
-    id: String,
-}
-
-impl Drop for PendingExec {
-    fn drop(&mut self) {
-        self.requests.lock().unwrap().remove(&self.id);
-    }
-}
+pub use crate::exec_registry::PendingExec;
 
 impl SshRuntime {
     /// 装配运行时;`sink` 接收域事件(JSON-RPC 通知出口)。
     ///
-    /// `bindings` 与 DB 域运行时共享:同一份「会话 → 资产」绑定对两个域可见。
+    /// `bindings` 与 DB 域运行时共享:同一份「会话 → 资产」绑定对两个域可见;
+    /// `cancellations` 同样跨域共享(停止生成要能停掉 ES / DB / Android 调用)。
     pub fn new(
         assets: Arc<AssetStore>,
         sink: Arc<dyn EventSink>,
         known_hosts: Arc<dyn KnownHostsStore>,
         bindings: Arc<crate::bindings::SessionBindings>,
+        cancellations: Arc<ExecRegistry>,
     ) -> Self {
         Self {
             manager: SshManager::new(known_hosts),
@@ -80,7 +75,7 @@ impl SshRuntime {
             bindings,
             registry: crate::session_registry::SessionRegistry::new(),
             inflight: std::sync::Mutex::new(HashMap::new()),
-            requests: Arc::new(std::sync::Mutex::new(HashMap::new())),
+            cancellations,
         }
     }
 
@@ -88,10 +83,17 @@ impl SshRuntime {
     pub fn from_env(
         sink: Arc<dyn EventSink>,
         bindings: Arc<crate::bindings::SessionBindings>,
+        cancellations: Arc<ExecRegistry>,
     ) -> anyhow::Result<Self> {
         let assets = Arc::new(AssetStore::from_env().map_err(|error| anyhow::anyhow!(error))?);
         let known_hosts: Arc<dyn KnownHostsStore> = Arc::new(FileKnownHostsStore::from_env());
-        Ok(Self::new(assets, sink, known_hosts, bindings))
+        Ok(Self::new(
+            assets,
+            sink,
+            known_hosts,
+            bindings,
+            cancellations,
+        ))
     }
 
     /// SSH 会话管理器(UI 面 `ui.ssh_*` / `ui.sftp_*` 的会话实体入口)。
@@ -101,22 +103,17 @@ impl SshRuntime {
 
     /// Reserve cancellation before starting a worker, preserving stdin order.
     pub fn prepare_exec(&self, id: &str) -> PendingExec {
-        self.requests
-            .lock()
-            .unwrap()
-            .insert(id.to_string(), Cancellation::default());
-        PendingExec {
-            requests: Arc::clone(&self.requests),
-            id: id.to_string(),
-        }
+        self.cancellations.prepare(id)
     }
 
     /// Resolve the host-owned execution identity; legacy calls remain uncancelled.
     pub fn cancellation(&self, args: &serde_json::Value) -> Cancellation {
-        args.get("_starhubExecId")
-            .and_then(serde_json::Value::as_str)
-            .and_then(|id| self.requests.lock().unwrap().get(id).cloned())
-            .unwrap_or_default()
+        self.cancellations.token(args)
+    }
+
+    /// 全域共享的取消登记表(DB / Android 域方法面从这里取令牌)。
+    pub fn cancellations(&self) -> &Arc<ExecRegistry> {
+        &self.cancellations
     }
 
     /// 资产存储(全局方法 `starhub_list_assets` 用)。
@@ -230,9 +227,11 @@ impl SshRuntime {
     }
 
     /// 中断一条在途 exec(停止生成);exec_id 未知(已结束)按未中断返回。
+    ///
+    /// 先看共享登记表:排队中 / DB 域 / Android 域的调用都只登记了取消令牌,
+    /// 取消令牌即完成中断;只有已进入 SSH exec 的调用才需要再按 conn_id 关通道。
     pub async fn abort_exec(&self, exec_id: &str) -> Result<bool, String> {
-        if let Some(cancellation) = self.requests.lock().unwrap().get(exec_id) {
-            cancellation.cancel();
+        if self.cancellations.cancel(exec_id) {
             return Ok(true);
         }
         let conn_id = self
@@ -359,6 +358,7 @@ mod tests {
             Arc::new(NoopSink),
             Arc::new(MemoryKnownHostsStore::default()),
             Arc::new(crate::bindings::SessionBindings::new()),
+            ExecRegistry::new(),
         ));
         (runtime, dir)
     }
@@ -551,7 +551,7 @@ mod tests {
         assert!(result.unwrap_err().contains("[EXEC_ABORTED]"));
         drop(request);
         drop(other);
-        assert!(runtime.requests.lock().unwrap().is_empty());
+        assert_eq!(runtime.cancellations().len(), 0);
         let _ = std::fs::remove_dir_all(dir);
     }
 }
