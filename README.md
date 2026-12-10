@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.153.4-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.153.5-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,13 +59,10 @@
 
 ## 当前版本
 
-### v0.153.4 (2026-12-08)
-- 🐛 **AI 执行 ES/DB/Redis/Docker 命令「停止不了」**:「停止生成」的取消链此前只接到了 SSH 域——取消令牌登记表挂在 `SshRuntime` 上,DB/Redis/ES/Docker 的 15 个方法走 `DbRuntime` → `GoSidecar`,既拿不到令牌也没有任何 select 它的等待点,`abort_exec` 对它们永远返回「未知或已结束的 exec_id」,工作线程只能等满 Go 客户端的 120s RPC 超时(表现:点了停止,回合还要等一大截,然后自己结束)。修复:取消登记表提到全域共享的 `ExecRegistry`(SSH / DB / Android 注入同一实例),`GoSidecar::call_cancellable` 让「令牌 / 超时 / 应答」三路竞速,`connect_sidecar` 与 4 个执行器一路把令牌传下去;命中取消时清理(disconnect)转后台,不影响「立刻回」,同时借它关掉下游连接中断在跑的查询。
-- 🐛 **Android 工具同样停不下来**:`Adb` 新增 `raw_cancellable` / `shell_cancellable`(默认实现忽略令牌,测试替身与直播预览泵照旧),`LocalAdb` 在取消时**杀掉 adb 子进程**(`kill_on_drop`);20 个工具路径全部改走可取消版本——`android_pull/push/exec` 最长可跑 5-10 分钟,之前只能等超时。
-- 🐛 统一「用户停止」的错误文本(`EXEC_ABORTED_MESSAGE`,SSH / DB / Android / 派发前排队检查共用一份),桥与面板照旧按 `[EXEC_ABORTED]` 前缀判定。
-- ✅ Rust:`go_sidecar::cancellable_call_stops_waiting_when_the_token_fires`、`exec_registry` 登记/回收四例、`exec_contract::stopping_a_running_adb_command_returns_the_abort_message`;协议级 `in_flight_es_search_stops_immediately_on_exec_abort`(真二进制 + 假 Go sidecar)。
-- ✅ `npm run verify:ai-cancel` 增加第 4 条断言:在途 ES 查询点停止立刻返回 `[EXEC_ABORTED]`,且停止后 ES 链路仍然可用。
-- 🔧 工作台的 UI 面调用(`ui.db_es_*` 等)仍只停到 HTTP 层:超时/断开时会发 `starhub/exec.abort`,但 UI 方法没有登记执行身份,sidecar 侧不会中断(面板已由 `Promise.race` 恢复,残留请求自行结束)。彻底对齐 AI 面需要给 `ui.*` 也带执行身份,已记入踩坑 #86 的后续硬约束。
+### v0.153.5 (2026-12-10)
+- ✨ **AI 用户画像升级到 0.6.0:新增长期记忆层**。画像描述「你是谁」,记忆记录「已经确立的事」(项目、服务器角色、环境约定、决定),只在和当前问题相关时注入。每轮成功结束后台提取(归一化去重,等价 mem0 的 upsert 语义),检索是本地词法匹配(中文二元组 + idf 加权),不需要向量库或任何外部服务,数据仍在当前 Profile。profile 文档升 `version: 2`,读旧文档自动迁移;设置页新增「长期记忆」区块(搜索/添加/删除)与「最近一次记忆学习」状态。
+- 🐛 **服务器 `~/.starhub/server-profile.json` 从不生成**。旧逻辑只取 AI 的文字结论,且要求本回合用户消息命中服务器关键词;日常在终端干活、对话里聊别的事就永远不触发(实测目录存在、文件两周未生成)。现在绑定资产后,只要本回合有材料——AI 自己执行的 SSH/SFTP 命令、命令输出摘录、文字结论、用户原话——就会归纳;并允许根据观察**推断**目录/服务用途,写入 `inferred`,与用户确认的 `inventory` 分开保存,后续材料证实后才提升。
+- 🐛 **画像后台失败不再静默**。远端摘要预读失败、记忆提取失败都会留痕;新增 `/starhub-user-profile/learning` 让设置页显示最近一次学习结果(新增条数 / 失败原因)。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 
