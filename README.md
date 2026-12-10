@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.153.5-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.153.6-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,10 +59,8 @@
 
 ## 当前版本
 
-### v0.153.5 (2026-12-10)
-- ✨ **AI 用户画像升级到 0.6.0:新增长期记忆层**。画像描述「你是谁」,记忆记录「已经确立的事」(项目、服务器角色、环境约定、决定),只在和当前问题相关时注入。每轮成功结束后台提取(归一化去重,等价 mem0 的 upsert 语义),检索是本地词法匹配(中文二元组 + idf 加权),不需要向量库或任何外部服务,数据仍在当前 Profile。profile 文档升 `version: 2`,读旧文档自动迁移;设置页新增「长期记忆」区块(搜索/添加/删除)与「最近一次记忆学习」状态。
-- 🐛 **服务器 `~/.starhub/server-profile.json` 从不生成**。旧逻辑只取 AI 的文字结论,且要求本回合用户消息命中服务器关键词;日常在终端干活、对话里聊别的事就永远不触发(实测目录存在、文件两周未生成)。现在绑定资产后,只要本回合有材料——AI 自己执行的 SSH/SFTP 命令、命令输出摘录、文字结论、用户原话——就会归纳;并允许根据观察**推断**目录/服务用途,写入 `inferred`,与用户确认的 `inventory` 分开保存,后续材料证实后才提升。
-- 🐛 **画像后台失败不再静默**。远端摘要预读失败、记忆提取失败都会留痕;新增 `/starhub-user-profile/learning` 让设置页显示最近一次学习结果(新增条数 / 失败原因)。
+### v0.153.6 (2026-12-10)
+- 🐛 **画像后台提取全部静默失败**：画像学习、记忆提取、服务器摘要各走一次独立的辅助模型调用，而这条调用没带会话标识。`opencode-go` 这类按会话路由的 provider 在缺少 `x-opencode-session` 时回 `400 MissingSessionID`，经适配器归一化后表现为「模型返回空内容」，于是三条后台链路一起静默失效（设置页只显示「最近一次记忆学习：失败：empty (error)」）。画像插件升到 0.6.1：辅助调用携带真实会话 id（批量历史总结用固定标签），失败时把 provider 原文带回设置页，并新增 `POST /starhub-user-profile/learning` 自检探针用于原地验证辅助模型调用。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 
