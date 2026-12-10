@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.153.6-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.153.7-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,8 +59,8 @@
 
 ## 当前版本
 
-### v0.153.6 (2026-12-10)
-- 🐛 **画像后台提取全部静默失败**：画像学习、记忆提取、服务器摘要各走一次独立的辅助模型调用，而这条调用没带会话标识。`opencode-go` 这类按会话路由的 provider 在缺少 `x-opencode-session` 时回 `400 MissingSessionID`，经适配器归一化后表现为「模型返回空内容」，于是三条后台链路一起静默失效（设置页只显示「最近一次记忆学习：失败：empty (error)」）。画像插件升到 0.6.1：辅助调用携带真实会话 id（批量历史总结用固定标签），失败时把 provider 原文带回设置页，并新增 `POST /starhub-user-profile/learning` 自检探针用于原地验证辅助模型调用。
+### v0.153.7 (2026-12-10)
+- 🔧 **画像/记忆/服务器摘要的上下文预算收紧**。SSH 摘要此前是整份 JSON 注入（远端文档最高 8 KiB），长期使用会把上下文撑起来；现在只注入 facts 四段 + 最近 8 条 inventory + 4 条 inferred，总量 ≤ 1500 字符，并提示完整内容在远端文件里。记忆注入 6 条/1200 字符 → 5 条/800 字符，画像注入 2400 → 1600 字符。记忆超过 60 条时后台用一次模型调用压缩到 40 条以内（合并同义项、保留具体路径与服务名、丢弃一次性内容），存储上限仍为 200 条。远端 `server-profile.json` 保留完整内容，不受注入预算影响。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 
