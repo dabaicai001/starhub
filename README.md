@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.153.9-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.153.10-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,8 +59,8 @@
 
 ## 当前版本
 
-### v0.153.9 (2026-12-11)
-- ✨ **AI 用户画像升级 0.8.0：混合向量检索、经历归纳与固定、自适应预算**。检索从词法重叠升级为混合向量检索：512 维 TF-IDF 稀疏向量余弦 + BM25 + 标签命中融合打分（mem0 v3 的形状），低于阈值不注入，无关问题不再硬塞一条「最相关」记忆；经历超过 30 条时按向量聚类折叠近重复（保留最新文本、合并标签与结果），设置页可「固定」任意记忆、跳过 TTL 与淘汰；注入预算随模型上下文缩放（三块按 0.6% / 0.3% / 0.2% 计算，夹在 1600–6000 / 700–2400 / 450–1600 字符）；特质晋升放宽——模型判定的明确表达直接生效，同一观察出现两次（同一会话或跨会话）即转正，v2 迁移来的经历记为 `unknown` 而不是「待验证」。
+### v0.153.10 (2026-12-11)
+- 🐛 **AI 用户画像 0.8.1：语义归纳不再报「失败：compact max-tokens」**。归纳答案此前复用「每轮提取 ≤6 条」的解析契约（上限 8 条），一次返回 20–40 条的有效答案被判成无法解析；整库 60+ 条又塞进一次 4096 token 的调用，思考型模型把 JSON 截断后同样归零。现在归纳分批（每批 ≤20 条，目标约为总量的 2/3），单批答案被截断时二分重试、仍失败则原样保留该批，固定与手工条目不再进入模型调用，写回前校验 `editGeneration`，失败后退避 30 分钟；设置页成功时显示「已新增 N 条记忆 · compacted X→Y」，不再显示成「已新增 0 条」。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 
