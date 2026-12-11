@@ -618,6 +618,18 @@ function publishabilityProblems(manifest, outDir) {
   }
   if (!Array.isArray(manifest.cpu) || manifest.cpu.length === 0) problems.push('缺少 npm cpu 字段')
   if (!existsSync(join(outDir, 'README.md'))) problems.push('缺少 README.md(插件页详情文档会读它)')
+  // 每个插件的宿主入口与 locale 必须真的在产物里:漏一个(例如新加的插件忘了先
+  // build:lib)宿主侧 import 就失败,插件在用户机器上「已启用但从不生效」。
+  for (const plugin of PLUGINS) {
+    if (!existsSync(join(outDir, plugin.short, plugin.entry))) {
+      problems.push(`${plugin.short} 缺少入口 ${plugin.entry}(先跑 npm run build:lib)`)
+    }
+    for (const locale of Object.keys(plugin.title)) {
+      if (!existsSync(join(outDir, plugin.short, 'locale', `${locale}.json`))) {
+        problems.push(`${plugin.short} 缺少 locale/${locale}.json`)
+      }
+    }
+  }
   for (const required of ['README.md', 'cordis.patch.yml', 'bridge/sidecar/**', 'host-static/dist/**']) {
     if (!manifest.files.includes(required)) problems.push(`files 白名单缺少 ${required}`)
   }

@@ -41,6 +41,19 @@ const require = createRequire(import.meta.url)
 const PACKAGE_NAME = '@starhub/dsh-plugin'
 const VERSION = '1.2.3'
 
+/** 铺出产物必备的插件布局(入口 + locale):发布校验会逐个核对。 */
+function writePluginLayout(dir) {
+  for (const plugin of PLUGINS) {
+    const entry = join(dir, plugin.short, plugin.entry)
+    mkdirSync(dirname(entry), { recursive: true })
+    writeFileSync(entry, 'export {}\n')
+    mkdirSync(join(dir, plugin.short, 'locale'), { recursive: true })
+    for (const locale of Object.keys(plugin.title)) {
+      writeFileSync(join(dir, plugin.short, 'locale', `${locale}.json`), '{}\n')
+    }
+  }
+}
+
 /** 读 provisioning 那份模板里的行 id(单一事实来源比对)。
  *  模板含未填的 `@@STARHUB_SIDECAR_COMMAND@@` 占位,YAML 解析必然失败,所以按行取 id。
  */
@@ -88,13 +101,17 @@ test('DSH 0.2.2 更新准入:注册表 spec 可更新,路径/git/tarball/别名�
   assert.equal(assessUpdateEligibility(manifest, `@other/dsh-plugin@${VERSION}`).updatable, false)
 })
 
-test('发布校验能拦住 private 包与缺失 README', () => {
+test('发布校验能拦住 private 包、缺失 README 与缺失插件入口', () => {
   const manifest = renderManifest(PACKAGE_NAME, VERSION)
   const dir = mkdtempSync(join(tmpdir(), 'starhub-bundle-publish-'))
   try {
     writeFileSync(join(dir, 'README.md'), '# x\n')
+    writePluginLayout(dir)
     assert.deepEqual(publishabilityProblems(manifest, dir), [])
     assert.ok(publishabilityProblems({ ...manifest, private: true }, dir).some(problem => problem.includes('private')))
+    rmSync(join(dir, 'bridge', 'lib', 'types', 'index.js'))
+    assert.ok(publishabilityProblems(manifest, dir).some(problem => problem.includes('bridge 缺少入口')))
+    writePluginLayout(dir)
     rmSync(join(dir, 'README.md'))
     assert.ok(publishabilityProblems(manifest, dir).some(problem => problem.includes('README')))
   } finally {
