@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.153.7-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.153.8-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,8 +59,10 @@
 
 ## 当前版本
 
-### v0.153.7 (2026-12-10)
-- 🔧 **画像/记忆/服务器摘要的上下文预算收紧**。SSH 摘要此前是整份 JSON 注入（远端文档最高 8 KiB），长期使用会把上下文撑起来；现在只注入 facts 四段 + 最近 8 条 inventory + 4 条 inferred，总量 ≤ 1500 字符，并提示完整内容在远端文件里。记忆注入 6 条/1200 字符 → 5 条/800 字符，画像注入 2400 → 1600 字符。记忆超过 60 条时后台用一次模型调用压缩到 40 条以内（合并同义项、保留具体路径与服务名、丢弃一次性内容），存储上限仍为 200 条。远端 `server-profile.json` 保留完整内容，不受注入预算影响。
+### v0.153.8 (2026-12-11)
+- ✨ **AI 用户画像升级 0.7.0：三级记忆**。画像是 procedural 层（每轮注入）；`memories` 拆成 semantic（事实，4 条 / 700 字符）与 episodic（经历，2 条 / 450 字符），两层各自检索、各自封顶：经历要与当前消息至少共享两个词才注入，按结果与时间衰减排序，120 天后不再注入，并标注「可能过时」。同一句话先记为经历、后被确认为事实时升级为事实，事实永不降级。画像文档升 `version: 3`，读 v1/v2 自动迁移（v2 的 `kind: task` 升级为经历，`occurredAt` 取原更新时间）；设置页新增「事实 / 经历」筛选与经历的发生时间、结果。
+- 🐛 **「从历史对话初始化」不再因为会话多而整体失败**。单个历史会话正文按 4000 字符封顶（保留开头与最近内容）、语料上限 120000 字符，超长摘要自动切块；单批 60 秒超时，某批失败只跳过该批并提示「有 N 批被跳过」，只有全部批次失败才整体报错。
+- 🐛 **画像不再「基本不记录」**。采集线索扩展到「用中文 / 统一 / 别用 / 别解释 / 结论先行 / 称呼我」等常见说法；候选不再占用 60 条总量（单独 20 条上限，超出淘汰最旧候选），明确偏好、手动条目、历史初始化都能正常写入。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 
