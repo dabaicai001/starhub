@@ -73,6 +73,19 @@ describe('tauriInvoke', () => {
       globalThis.fetch = original
     }
   })
+
+  it('surfaces the host-provided error body on a non-2xx response', async () => {
+    const original = globalThis.fetch
+    const error = 'StarHub 宿主桥未加载:缺少插件文件:starhub-bridge;请重启 DSH'
+    globalThis.fetch = (async () => new Response(JSON.stringify({ ok: false, error }), {
+      status: 503, headers: { 'content-type': 'application/json' },
+    })) as typeof globalThis.fetch
+    try {
+      await expect(tauriInvoke('get_assets')).rejects.toThrow('宿主桥未加载')
+    } finally {
+      globalThis.fetch = original
+    }
+  })
 })
 
 describe('tauriListen', () => {

@@ -26,13 +26,34 @@ const INVOKE_URL = '/starhub/api/invoke'
 const EVENTS_URL = '/starhub/api/events'
 
 /**
+ * 非 2xx 响应里宿主自带的错误文案。
+ *
+ * StarHub 的 `/starhub/api` 兜底路由会在桥未加载时回 503 + 一句可行动的说明
+ * (缺哪个插件、该重启还是重装);DSH 自己的静态兜底回 404/405 且没有 body。
+ * 有文案就用文案,没有才退回状态码。
+ * @param response - 非 2xx 的 invoke 响应。
+ * @returns `{ok:false,error}` 的 error;不是 JSON、没有 error 或 error 为空时返回 undefined。
+ */
+async function failureDetail(response: Response): Promise<string | undefined> {
+  try {
+    const body = await response.json() as { error?: unknown } | null
+    const error = body?.error
+    return typeof error === 'string' && error !== '' ? error : undefined
+  } catch {
+    // 非 JSON 响应(空 body):交给调用方的状态码文案。
+    return undefined
+  }
+}
+
+/**
  * 调一条宿主桥命令(签名不变)。
  * @param cmd - 命令名(bridge 会加 `ui.` 前缀打给 sidecar)。
  * @param args - 命令参数(camelCase 键);缺省时请求体不带 args 键。
  * @param signal - 放弃等待 HTTP 响应；sidecar 可能仍在处理命令。
  * @returns 命令结果。
- * @throws 响应为 `{ok:false,error}` 时以 error 消息 reject;非 2xx 响应
- *   (宿主桥未挂载/路由不存在)reject `host bridge unavailable (status)`。
+ * @throws 响应为 `{ok:false,error}` 时以 error 消息 reject;非 2xx 响应优先用
+ *   宿主给的 `{ok:false,error}` 文案(StarHub 的桥缺失兜底会回 503 说明缺哪个
+ *   插件),没有 body 时才退回 `host bridge unavailable (status)`。
  */
 export async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
   const response = await fetch(INVOKE_URL, {
@@ -42,7 +63,7 @@ export async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>
     ...(signal === undefined ? {} : { signal }),
   })
   if (!response.ok) {
-    throw new Error(`host bridge unavailable (${response.status})`)
+    throw new Error((await failureDetail(response)) ?? `host bridge unavailable (${response.status})`)
   }
   const body = await response.json() as InvokeResponse
   if (!body.ok) throw new Error(body.error)

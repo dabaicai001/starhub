@@ -13,7 +13,8 @@ import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
-  isImmutableAsset, resolveDist, resolveWindowDistRoot, staticHandler, WINDOW_PREFIX,
+  apply, bridgeApiFallbackHandler, BRIDGE_API_PREFIX, isImmutableAsset, missingCompanionPlugins,
+  resolveDist, resolveWindowDistRoot, staticHandler, WINDOW_PREFIX,
 } from '../src/index.ts'
 
 /** 造一个带正确 vite base 的假 dist。 */
@@ -148,5 +149,107 @@ describe('staticHandler', () => {
       await server.close()
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('missingCompanionPlugins', () => {
+  it('names the sibling plugins whose host entry is missing', () => {
+    const root = mkdtempSync(join(tmpdir(), 'starhub-companions-'))
+    const moduleDir = join(root, 'host-static', 'lib', 'types')
+    mkdirSync(moduleDir, { recursive: true })
+    try {
+      mkdirSync(join(root, 'bridge', 'lib', 'types'), { recursive: true })
+      writeFileSync(join(root, 'bridge', 'lib', 'types', 'index.js'), 'export {}\n')
+      expect(missingCompanionPlugins(moduleDir)).toEqual(['starhub-approval-bridge'])
+
+      mkdirSync(join(root, 'approval-bridge', 'lib', 'types'), { recursive: true })
+      writeFileSync(join(root, 'approval-bridge', 'lib', 'types', 'index.js'), 'export {}\n')
+      expect(missingCompanionPlugins(moduleDir)).toEqual([])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('reports nothing when no sibling entry exists at all (unknown layout)', () => {
+    const lone = mkdtempSync(join(tmpdir(), 'starhub-lonely-'))
+    try {
+      expect(missingCompanionPlugins(join(lone, 'a', 'b', 'c'))).toEqual([])
+    } finally {
+      rmSync(lone, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('bridgeApiFallbackHandler', () => {
+  /** 起一个真实 HTTP server(兜底 handler 直接挂在 node:http 上)。 */
+  async function startApiServer(
+    loaded: boolean, missing: readonly string[] = [],
+  ): Promise<{ origin: string; close: () => Promise<void> }> {
+    const server = createServer(bridgeApiFallbackHandler(() => loaded, () => missing))
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    const { port } = server.address() as AddressInfo
+    return {
+      origin: `http://127.0.0.1:${port}`,
+      close: () => new Promise<void>((resolve, reject) => {
+        server.close(error => (error === undefined ? resolve() : reject(error)))
+      }),
+    }
+  }
+
+  it('503s with an actionable body while the bridge is absent', async () => {
+    const server = await startApiServer(false, ['starhub-bridge'])
+    try {
+      const response = await fetch(`${server.origin}${BRIDGE_API_PREFIX}/invoke`, { method: 'POST' })
+      expect(response.status).toBe(503)
+      expect(response.headers.get('content-type')).toContain('application/json')
+      const body = await response.json() as { ok: boolean; error: string }
+      expect(body.ok).toBe(false)
+      expect(body.error).toContain('宿主桥未加载')
+      expect(body.error).toContain('starhub-bridge')
+    } finally {
+      await server.close()
+    }
+  })
+
+  it('404s an unknown api path while the bridge is loaded', async () => {
+    const server = await startApiServer(true)
+    try {
+      const response = await fetch(`${server.origin}${BRIDGE_API_PREFIX}/nope`)
+      expect(response.status).toBe(404)
+      const body = await response.json() as { ok: boolean; error: string }
+      expect(body.ok).toBe(false)
+      expect(body.error).toContain(`${BRIDGE_API_PREFIX}/nope`)
+    } finally {
+      await server.close()
+    }
+  })
+})
+
+describe('apply', () => {
+  it('claims the workbench prefix and the /starhub/api fallback', () => {
+    const dir = makeDist()
+    const registered: Array<{ kind: string; path: string; handler?: unknown }> = []
+    const ctx = {
+      logger: () => ({ warn: () => undefined }),
+      effect: (fn: () => unknown) => { fn() },
+      get: () => undefined,
+      webServer: {
+        register: (route: { kind: string; path: string; handler?: unknown }) => {
+          registered.push(route)
+          return () => undefined
+        },
+      },
+    } as unknown as Parameters<typeof apply>[0]
+    try {
+      apply(ctx, { windowDist: dir })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+    expect(registered.map(route => ({ kind: route.kind, path: route.path }))).toEqual([
+      { kind: 'prefix', path: WINDOW_PREFIX },
+      { kind: 'prefix', path: BRIDGE_API_PREFIX },
+    ])
+    // 兜底必须是 handler(能自己写状态码),不是只答 GET 的静态资源。
+    expect(typeof registered[1]?.handler).toBe('function')
   })
 })

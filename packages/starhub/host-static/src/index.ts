@@ -10,6 +10,12 @@
  * outside the dist root is 403; non-GET/HEAD is 405. The dist must use vite
  * base `/starhub-react/` so bare asset URLs do not escape to the dsh fallback.
  *
+ * It also claims the `/starhub/api` prefix as a *diagnostic* fallback: when the
+ * bridge is loaded its exact routes always win, so only an unhandled API path
+ * (typo → 404) or a bridge that never loaded (→ 503 naming the missing
+ * companion plugin) reaches this handler. Without it those requests fall to the
+ * host's SPA static seat and surface as a bodyless 405.
+ *
  * Location resolution order (first hit wins): the `windowDist` Config field
  * (what the M4 provisioning script writes into the profile patch), then
  * `STARHUB_WINDOW_DIST`, then the `dist/` shipped beside this module (how an
@@ -51,6 +57,91 @@ export interface HostStaticConfig {
 
 /** URL prefix for the standalone React workbench window app (matches its vite base). */
 export const WINDOW_PREFIX = '/starhub-react'
+
+/**
+ * 桥接插件占用的 API 前缀。
+ *
+ * bridge 正常加载时 `POST /starhub/api/invoke` 与 `GET /starhub/api/events` 是它的
+ * exact 路由(精确匹配优先),根本走不到这里;只有当 bridge 没加载/没启动时,
+ * 请求才会落到本插件的兜底上——那时回答 503 + 说明,而不是让 DSH 的静态兜底
+ * 回一个没有 body 的 405(用户只看到 "host bridge unavailable (405)")。
+ */
+export const BRIDGE_API_PREFIX = '/starhub/api'
+
+/**
+ * 工作台 API 依赖的同包兄弟插件及其入口(相对插件包根)。
+ *
+ * 组合包里每个插件是 `<包>/<插件短名>/lib/types/index.js`;这些入口缺失时
+ * 宿主侧 import 直接失败,`starhub-bridge` 连 apply 都跑不到——工作台就只能看到
+ * 405。安装被中断(pnpm EPERM、手工替换漏拷)时正是这个形态。
+ */
+const COMPANION_PLUGINS: readonly { readonly name: string; readonly entry: string }[] = [
+  { name: 'starhub-bridge', entry: join('bridge', 'lib', 'types', 'index.js') },
+  { name: 'starhub-approval-bridge', entry: join('approval-bridge', 'lib', 'types', 'index.js') },
+]
+
+/**
+ * 找出同包内缺失的兄弟插件入口(安装完整性自检)。
+ *
+ * 从本模块所在目录向上探最多四层,先找到「至少有一个兄弟入口」的那层作为插件
+ * 包根,再报出这层里仍然缺的那些。一个兄弟都找不到时返回空数组:那是单插件
+ * 开发布局或别的安装形态,没有足够信息判断,不该误报。
+ * @param moduleDir - 本模块所在目录(测试可注入);缺省用 import.meta.url。
+ * @returns 缺失的插件名;空数组表示齐全或无法判断。
+ */
+export function missingCompanionPlugins(moduleDir: string = dirname(fileURLToPath(import.meta.url))): string[] {
+  const roots: string[] = []
+  let dir = resolve(moduleDir)
+  for (let depth = 0; depth < 4; depth += 1) {
+    roots.push(dir)
+    const parent = dirname(dir)
+    if (parent === dir) break
+    dir = parent
+  }
+  const root = roots.find(candidate => COMPANION_PLUGINS.some(plugin => existsSync(join(candidate, plugin.entry))))
+  if (root === undefined) return []
+  return COMPANION_PLUGINS
+    .filter(plugin => !existsSync(join(root, plugin.entry)))
+    .map(plugin => plugin.name)
+}
+
+/**
+ * 构造 `/starhub/api` 的兜底处理器(只有具名路由没接住的请求会到这里)。
+ *
+ * 桥在岗时这是客户端调错了路径(404 + 中文说明);桥不在岗时是安装/启动问题
+ * (503 + 缺哪个插件),两者都给 `{ok:false,error}` JSON,工作台据此显示可行动
+ * 的文案而不是裸 HTTP 码。
+ * @param isBridgeLoaded - 运行期判定桥服务(`sdk-transport`)是否已提供。
+ * @param missingPlugins - 缺失的兄弟插件名(安装自检结果)。
+ * @returns node:http 请求处理器。
+ */
+export function bridgeApiFallbackHandler(
+  isBridgeLoaded: () => boolean,
+  missingPlugins: () => readonly string[] = () => [],
+): (req: IncomingMessage, res: ServerResponse) => void {
+  return (req, res) => {
+    let path = BRIDGE_API_PREFIX
+    try {
+      path = new URL(req.url ?? '/', 'http://x').pathname
+    } catch {
+      // 畸形 URL:保留前缀即可,下面的文案不依赖具体路径。
+    }
+    const loaded = isBridgeLoaded()
+    const missing = missingPlugins()
+    const error = loaded
+      ? `未知的 StarHub 工作台 API:${path}`
+      : `StarHub 宿主桥未加载:${path} 落到了静态兜底(HTTP 503)。`
+        + `${missing.length === 0 ? '' : `缺少插件文件:${missing.join('、')};`}`
+        + '请重启 DSH;若仍然失败,说明插件安装不完整,请重装 StarHub 插件包。'
+    const payload = `${JSON.stringify({ ok: false, error })}\n`
+    res.writeHead(loaded ? 404 : 503, {
+      'content-type': 'application/json; charset=utf-8',
+      'content-length': String(Buffer.byteLength(payload)),
+      'cache-control': 'no-store',
+    })
+    res.end(payload)
+  }
+}
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -286,10 +377,28 @@ export function staticHandler(
 export function apply(ctx: Context, config: HostStaticConfig = {}): void {
   const distRoot = resolveWindowDistRoot(config)
   const distIndex = join(distRoot, 'index.html')
+  const missing = missingCompanionPlugins()
+  if (missing.length > 0) {
+    // 宿主侧 import 失败时 bridge 的 apply 根本不会跑,插件页只显示 enabled 而没有
+    // 报错;这里用一行警告把「安装不完整」钉在宿主控制台的启动日志里。
+    ctx.logger('starhub-host-static').warn(
+      `StarHub 插件安装不完整:缺少 ${missing.join('、')} 的宿主代码,`
+      + `${BRIDGE_API_PREFIX}/* 只能回答 503(工作台连接列表、数据库面板等请求都会失败)。`
+      + '请重装 StarHub 插件包,或先重启 DSH。',
+    )
+  }
   ctx.effect(
     () => ctx.webServer.register({
       kind: 'prefix', path: WINDOW_PREFIX, handler: staticHandler(WINDOW_PREFIX, distRoot, distIndex),
     }),
     'starhub-host-static: /starhub-react prefix route',
+  )
+  ctx.effect(
+    () => ctx.webServer.register({
+      kind: 'prefix',
+      path: BRIDGE_API_PREFIX,
+      handler: bridgeApiFallbackHandler(() => ctx.get('sdk-transport') !== undefined, () => missing),
+    }),
+    'starhub-host-static: /starhub/api bridge-absent fallback',
   )
 }
