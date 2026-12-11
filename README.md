@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.153.10-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.153.11-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,8 +59,11 @@
 
 ## 当前版本
 
-### v0.153.10 (2026-12-11)
-- 🐛 **AI 用户画像 0.8.1：语义归纳不再报「失败：compact max-tokens」**。归纳答案此前复用「每轮提取 ≤6 条」的解析契约（上限 8 条），一次返回 20–40 条的有效答案被判成无法解析；整库 60+ 条又塞进一次 4096 token 的调用，思考型模型把 JSON 截断后同样归零。现在归纳分批（每批 ≤20 条，目标约为总量的 2/3），单批答案被截断时二分重试、仍失败则原样保留该批，固定与手工条目不再进入模型调用，写回前校验 `editGeneration`，失败后退避 30 分钟；设置页成功时显示「已新增 N 条记忆 · compacted X→Y」，不再显示成「已新增 0 条」。
+### v0.153.11 (2026-12-11)
+- 🐛 **「连接列表刷新失败：host bridge unavailable (405)」不再只能靠猜**。宿主桥没加载时 `/starhub/api/*` 此前落到 DSH 的 SPA 静态兜底，POST 只得到一个没有 body 的 405；现在 `starhub-host-static` 同时认领 `/starhub/api` 前缀作为诊断兜底：桥在岗时具名路由仍然优先，只有桥没加载才回 503 并说明缺哪个插件、该重启还是重装，客户端调错路径回 404 中文说明。工作台 invoke 在非 2xx 时优先透出这份服务端文案，不再只显示裸状态码。
+- 🐛 **插件安装不完整会在启动日志里留痕**。`starhub-host-static` 启动时校验同包的 `starhub-bridge` / `starhub-approval-bridge` 入口是否存在，缺失时打一行警告并点名缺哪个插件——此前这种「半套装」形态下插件页只显示「已启用」，真实原因是 import 失败、bridge 的 apply 从未执行。
+- 🔧 bundle 组装校验新增插件完整性检查：每个插件的宿主入口 `lib/types/index.js` 与 `locale/*.json` 必须真的在产物里，漏掉（例如新插件忘了先 `build:lib`）就在组装期 fail loud，不再等用户在插件页装上才炸。
+- ✅ 新增 `missingCompanionPlugins` / `bridgeApiFallbackHandler` / `apply` 路由注册用例，`tauriInvoke` 非 2xx 透出服务端 error 的用例，以及 bundle 发布校验对缺失插件入口的用例。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 

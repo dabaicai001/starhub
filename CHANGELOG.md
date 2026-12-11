@@ -9,6 +9,21 @@
 
 ---
 
+## [0.153.11] - 2026-12-11
+
+### 修复
+
+- **「连接列表刷新失败：host bridge unavailable (405)」不再只能靠猜**。宿主桥没加载时 `/starhub/api/*` 此前落到 DSH 的 SPA 静态兜底，POST 只得到一个没有 body 的 405；现在 `starhub-host-static` 同时认领 `/starhub/api` 前缀作为诊断兜底：桥在岗时具名路由仍然优先，只有桥没加载才回 503 并说明缺哪个插件、该重启还是重装，客户端调错路径回 404 中文说明。工作台 invoke 在非 2xx 时优先透出这份服务端文案，不再只显示裸状态码。
+- **插件安装不完整会在启动日志里留痕**。`starhub-host-static` 启动时校验同包的 `starhub-bridge` / `starhub-approval-bridge` 入口是否存在，缺失时打一行警告并点名缺哪个插件——此前这种「半套装」形态下插件页只显示「已启用」，真实原因是 import 失败、bridge 的 apply 从未执行。
+
+### 变更
+
+- bundle 组装校验新增插件完整性检查：每个插件的宿主入口 `lib/types/index.js` 与 `locale/*.json` 必须真的在产物里，漏掉（例如新插件忘了先 `build:lib`）就在组装期 fail loud，不再等用户在插件页装上才炸。
+
+### 测试
+
+- 新增 `missingCompanionPlugins` / `bridgeApiFallbackHandler` / `apply` 路由注册用例，`tauriInvoke` 非 2xx 透出服务端 error 的用例，以及 bundle 发布校验对缺失插件入口的用例。
+
 ## [0.153.10] - 2026-12-11
 
 ### 修复
