@@ -12,8 +12,8 @@ importers:
         specifier: 0.2.2-rc.3
         version: 0.2.2-rc.3(c76f2d1717572c8b1296565108c63ca2)
       '@starhub/dsh-user-profile':
-        specifier: https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.7.0/starhub-dsh-user-profile-0.7.0-win.tgz
-        version: https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.7.0/starhub-dsh-user-profile-0.7.0-win.tgz
+        specifier: https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.8.0/starhub-dsh-user-profile-0.8.0-win.tgz
+        version: https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.8.0/starhub-dsh-user-profile-0.8.0-win.tgz
       '@testing-library/dom':
         specifier: ^10.4.2
         version: 10.4.2
@@ -4608,9 +4608,9 @@ packages:
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
-  '@starhub/dsh-user-profile@https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.7.0/starhub-dsh-user-profile-0.7.0-win.tgz':
-    resolution: {integrity: sha512-KyskVBKnYuKvmynu9UbKagUalj/AmjOf1FWx16BYB/1e8RHLMrJgtqSiCDPoX2d4pgk2JCvPScx8OvGeH9KRzg==, tarball: https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.7.0/starhub-dsh-user-profile-0.7.0-win.tgz}
-    version: 0.7.0
+  '@starhub/dsh-user-profile@https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.8.0/starhub-dsh-user-profile-0.8.0-win.tgz':
+    resolution: {integrity: sha512-eZpwTK31Mg0h2HHE8uxUQJDPYhIexZSnH13V3IeYr+9b0/+bIuW9YTHZIklKi5CymDsRxjeeeVCHbSFMXFKu5g==, tarball: https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.8.0/starhub-dsh-user-profile-0.8.0-win.tgz}
+    version: 0.8.0
     engines: {dsh: '>=0.2.2-rc.3'}
 
   '@swc/helpers@0.5.24':
@@ -11354,7 +11354,7 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@starhub/dsh-user-profile@https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.7.0/starhub-dsh-user-profile-0.7.0-win.tgz': {}
+  '@starhub/dsh-user-profile@https://github.com/dabaicai001/starhub-user-profile/releases/download/v0.8.0/starhub-dsh-user-profile-0.8.0-win.tgz': {}
 
   '@swc/helpers@0.5.24': {}
 

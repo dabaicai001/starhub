@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.153.8-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.153.9-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,10 +59,8 @@
 
 ## 当前版本
 
-### v0.153.8 (2026-12-11)
-- ✨ **AI 用户画像升级 0.7.0：三级记忆**。画像是 procedural 层（每轮注入）；`memories` 拆成 semantic（事实，4 条 / 700 字符）与 episodic（经历，2 条 / 450 字符），两层各自检索、各自封顶：经历要与当前消息至少共享两个词才注入，按结果与时间衰减排序，120 天后不再注入，并标注「可能过时」。同一句话先记为经历、后被确认为事实时升级为事实，事实永不降级。画像文档升 `version: 3`，读 v1/v2 自动迁移（v2 的 `kind: task` 升级为经历，`occurredAt` 取原更新时间）；设置页新增「事实 / 经历」筛选与经历的发生时间、结果。
-- 🐛 **「从历史对话初始化」不再因为会话多而整体失败**。单个历史会话正文按 4000 字符封顶（保留开头与最近内容）、语料上限 120000 字符，超长摘要自动切块；单批 60 秒超时，某批失败只跳过该批并提示「有 N 批被跳过」，只有全部批次失败才整体报错。
-- 🐛 **画像不再「基本不记录」**。采集线索扩展到「用中文 / 统一 / 别用 / 别解释 / 结论先行 / 称呼我」等常见说法；候选不再占用 60 条总量（单独 20 条上限，超出淘汰最旧候选），明确偏好、手动条目、历史初始化都能正常写入。
+### v0.153.9 (2026-12-11)
+- ✨ **AI 用户画像升级 0.8.0：混合向量检索、经历归纳与固定、自适应预算**。检索从词法重叠升级为混合向量检索：512 维 TF-IDF 稀疏向量余弦 + BM25 + 标签命中融合打分（mem0 v3 的形状），低于阈值不注入，无关问题不再硬塞一条「最相关」记忆；经历超过 30 条时按向量聚类折叠近重复（保留最新文本、合并标签与结果），设置页可「固定」任意记忆、跳过 TTL 与淘汰；注入预算随模型上下文缩放（三块按 0.6% / 0.3% / 0.2% 计算，夹在 1600–6000 / 700–2400 / 450–1600 字符）；特质晋升放宽——模型判定的明确表达直接生效，同一观察出现两次（同一会话或跨会话）即转正，v2 迁移来的经历记为 `unknown` 而不是「待验证」。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 
