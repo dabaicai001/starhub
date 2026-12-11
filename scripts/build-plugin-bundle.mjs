@@ -25,7 +25,7 @@
  *     [--sidecar-rust <path>] [--sidecar-go <path>] [--window-dist <dir>] [--dry-run]
  */
 import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -150,7 +150,23 @@ const DEFAULT_NAME = '@starhub/dsh-plugin'
 const DEFAULT_OUT = join(repoRoot, 'dist-plugin')
 
 // DSH Loader 按行 ID 挂载插件。两种安装方式声明同一行，Settings 沿用原有命名空间。
-const USER_PROFILE = { name: '@starhub/dsh-user-profile', row: 'starhub-user-profile', version: '0.6.2' }
+/**
+ * 随包交付的 AI 用户画像版本：从根 `package.json` 锁定的发布包地址里解析，
+ * 不再写死。0.7.0 升级时这里还是 `0.6.2`，release 打包直接拒绝出包
+ * (`构建需要 @starhub/dsh-user-profile@0.6.2`)。
+ * @returns 画像插件的语义化版本号。
+ */
+function lockedProfileVersion() {
+  const rootPackage = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'))
+  const spec = rootPackage.devDependencies?.['@starhub/dsh-user-profile'] ?? ''
+  const match = /starhub-dsh-user-profile-(\d+\.\d+\.\d+)(?:-[a-z0-9-]+)?\.tgz$/u.exec(spec)
+  if (match === null) {
+    throw new Error(`无法从锁定的画像发布包里解析版本：${spec === '' ? '(缺少 devDependency)' : spec}`)
+  }
+  return match[1]
+}
+
+const USER_PROFILE = { name: '@starhub/dsh-user-profile', row: 'starhub-user-profile', version: lockedProfileVersion() }
 
 /**
  * DSH 运行时范围(npm `engines.dsh`)。
