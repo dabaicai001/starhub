@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.153.13-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.153.14-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,8 +59,8 @@
 
 ## 当前版本
 
-### v0.153.13 (2026-12-28)
-- 🐛 **AI 用户画像 0.10.0：大记忆库的语义整理不再跳过尾部，并可在设置页手动整理**。单轮归纳的调用预算此前固定为 8 次，200 条语义记忆分成 10 块时最后 2 块会被直接跳过，随后进入 30 分钟退避，导致记忆库长期停在 200 条上限附近；现在预算按分块数放大（每块最多 3 次尝试），且手动整理会连续多轮把语义记忆压到 40 条以内（自动整理仍为超过 60 条触发一轮）。设置页显示事实/经历各自上限，并在语义记忆超过 40 条时提供「立即整理语义记忆」按钮；整理过程复用学习状态轮询并显示进度。新增 200 条库的多轮手动整理回归测试（200→140→98→68→48→34）。
+### v0.153.14 (2026-12-28)
+- ✨ **AI 用户画像 0.11.1：长期记忆按项目隔离**。每条记忆新增项目归属（git 主仓库目录名或非 git 的会话工作区目录名，小写；linked worktree 通过 `.git`/`commondir` 归到主仓库）：新提取的记忆自动归属当前项目，检索只取当前项目（精确匹配）、标签精确命中当前项目的跨项目条目与手工全局记忆；不再用前缀猜测，`starhub` 与 `starhub-user-profile` 各自独立，无 `cwd` 的会话也不会看到其他项目记忆。提取时给模型的已知记忆、同文去重、经历折叠和语义整理都按项目分组，未归属旧条目在回填前不注入、不参与折叠/整理。记忆文档升到 `version: 4`，升级后后台按记忆自带的会话哈希回查会话 `cwd` 为旧记忆补上项目（查不到会话时按项目标签与同标签分布判断，仍无法判断的保持未归属；新项目/标签变化立即重试，否则每 60 秒重试），整理与提取写回基于最新文档，不覆盖并发回填。设置页每条记忆显示「项目: xxx」或「全局」。新增 `tests/project-scope.test.ts`，79 项测试通过，并在 DSH 0.2.2-rc.3 / 0.4.0-rc.1 上通过安装、设置与重启冒烟。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 
