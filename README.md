@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.153.11-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.153.12-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,11 +59,9 @@
 
 ## 当前版本
 
-### v0.153.11 (2026-12-11)
-- 🐛 **「连接列表刷新失败：host bridge unavailable (405)」不再只能靠猜**。宿主桥没加载时 `/starhub/api/*` 此前落到 DSH 的 SPA 静态兜底，POST 只得到一个没有 body 的 405；现在 `starhub-host-static` 同时认领 `/starhub/api` 前缀作为诊断兜底：桥在岗时具名路由仍然优先，只有桥没加载才回 503 并说明缺哪个插件、该重启还是重装，客户端调错路径回 404 中文说明。工作台 invoke 在非 2xx 时优先透出这份服务端文案，不再只显示裸状态码。
-- 🐛 **插件安装不完整会在启动日志里留痕**。`starhub-host-static` 启动时校验同包的 `starhub-bridge` / `starhub-approval-bridge` 入口是否存在，缺失时打一行警告并点名缺哪个插件——此前这种「半套装」形态下插件页只显示「已启用」，真实原因是 import 失败、bridge 的 apply 从未执行。
-- 🔧 bundle 组装校验新增插件完整性检查：每个插件的宿主入口 `lib/types/index.js` 与 `locale/*.json` 必须真的在产物里，漏掉（例如新插件忘了先 `build:lib`）就在组装期 fail loud，不再等用户在插件页装上才炸。
-- ✅ 新增 `missingCompanionPlugins` / `bridgeApiFallbackHandler` / `apply` 路由注册用例，`tauriInvoke` 非 2xx 透出服务端 error 的用例，以及 bundle 发布校验对缺失插件入口的用例。
+### v0.153.12 (2026-12-28)
+- 🔧 **AI 用户画像升级 0.9.0：适配 DSH 0.4，长会话按上下文压力收缩注入，大记忆库更轻**。画像/记忆/经历的注入预算改为随模型窗口缩放并夹在 1200–3600 / 500–1200 / 300–800 字符；每步读取 DSH `tokenMeter.contextPressure()`，占用达到模型窗口 65% 时只保留一段精简画像、停止注入记忆与经历，达到 80% 时全部停止注入。每轮记忆提取只附带与本轮材料相关的少量记忆（最多 16 条事实 + 8 条经历），仍对全库去重——实测 280 条记忆的提取请求从 51,333 字符降到 4,204 字符（-91.8%）。语义检索要求与当前消息共享词或命中标签，避免大库下 512 维哈希碰撞把无关记忆带进上下文；设置页长期记忆列表每页 40 条，可继续展开。插件兼容 DSH 0.2.2-rc.3 至 0.4.x，在 0.4.0-rc.1 上通过安装/设置/重启冒烟。
+- 🐛 **DSH 0.4 长会话 `400001` 上下文报错不再误归因于画像插件**：排查确认 Flowra 会话报 `input 735,988 + max_tokens 312,620 > 1,048,576`（仅超 32 token），原因是 DSH 0.4 用字符启发式估算输入、固定的 32,768 余量被约 4.5% 的估算偏差吃光，而非画像注入撑爆（该会话画像/记忆/经历合计仅 1,347 字符）。已在 `docs/踩坑记录.md` 记录判据与临时规避（降低该模型 `maxTokens` 到 200k/256k），并同步 `docs/已知坑索引.md`。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 
