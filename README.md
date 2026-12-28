@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.153.12-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.153.13-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,9 +59,8 @@
 
 ## 当前版本
 
-### v0.153.12 (2026-12-28)
-- 🔧 **AI 用户画像升级 0.9.0：适配 DSH 0.4，长会话按上下文压力收缩注入，大记忆库更轻**。画像/记忆/经历的注入预算改为随模型窗口缩放并夹在 1200–3600 / 500–1200 / 300–800 字符；每步读取 DSH `tokenMeter.contextPressure()`，占用达到模型窗口 65% 时只保留一段精简画像、停止注入记忆与经历，达到 80% 时全部停止注入。每轮记忆提取只附带与本轮材料相关的少量记忆（最多 16 条事实 + 8 条经历），仍对全库去重——实测 280 条记忆的提取请求从 51,333 字符降到 4,204 字符（-91.8%）。语义检索要求与当前消息共享词或命中标签，避免大库下 512 维哈希碰撞把无关记忆带进上下文；设置页长期记忆列表每页 40 条，可继续展开。插件兼容 DSH 0.2.2-rc.3 至 0.4.x，在 0.4.0-rc.1 上通过安装/设置/重启冒烟。
-- 🐛 **DSH 0.4 长会话 `400001` 上下文报错不再误归因于画像插件**：排查确认 Flowra 会话报 `input 735,988 + max_tokens 312,620 > 1,048,576`（仅超 32 token），原因是 DSH 0.4 用字符启发式估算输入、固定的 32,768 余量被约 4.5% 的估算偏差吃光，而非画像注入撑爆（该会话画像/记忆/经历合计仅 1,347 字符）。已在 `docs/踩坑记录.md` 记录判据与临时规避（降低该模型 `maxTokens` 到 200k/256k），并同步 `docs/已知坑索引.md`。
+### v0.153.13 (2026-12-28)
+- 🐛 **AI 用户画像 0.10.0：大记忆库的语义整理不再跳过尾部，并可在设置页手动整理**。单轮归纳的调用预算此前固定为 8 次，200 条语义记忆分成 10 块时最后 2 块会被直接跳过，随后进入 30 分钟退避，导致记忆库长期停在 200 条上限附近；现在预算按分块数放大（每块最多 3 次尝试），且手动整理会连续多轮把语义记忆压到 40 条以内（自动整理仍为超过 60 条触发一轮）。设置页显示事实/经历各自上限，并在语义记忆超过 40 条时提供「立即整理语义记忆」按钮；整理过程复用学习状态轮询并显示进度。新增 200 条库的多轮手动整理回归测试（200→140→98→68→48→34）。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 
