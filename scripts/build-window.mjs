@@ -14,7 +14,7 @@
  * 用法:node scripts/build-window.mjs
  * 环境变量:STARHUB_WINDOW_DIST —— 额外同步一份到该目录(部署在别处时用)。
  */
-import { cp, mkdir, rm } from 'node:fs/promises'
+import { cp, mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
@@ -26,6 +26,24 @@ const target = join(repoRoot, 'dist-starhub-react')
 const runtimeTarget = process.env.STARHUB_WINDOW_DIST
 
 await build({ root: appDir })
+
+// 工作台只需要 ui-primitives 的图标、Menu、writeClipboard;裸入口会初始化整套
+// markdown/KaTeX/Shiki 渲染栈(曾让入口 chunk 达到 1.19 MB、产物 5.7 MB)。
+// vite.config 已把它别名到裁剪入口 `src/primitives.ts`;这里对产物再兜一道:
+// 谁把渲染栈重新引进来,就在构建期 fail loud,而不是悄悄把几十份语言包发出去。
+const RENDERER_MARKERS = ['createHighlighterCoreSync', 'katex', 'micromark']
+const assetsDir = join(appDist, 'assets')
+for (const file of await readdir(assetsDir)) {
+  if (!file.endsWith('.js')) continue
+  const text = await readFile(join(assetsDir, file), 'utf8')
+  const marker = RENDERER_MARKERS.find(item => text.includes(item))
+  if (marker !== undefined) {
+    throw new Error(
+      `starhub-workbench: ${file} 重新引入了 ui-primitives 的渲染栈(${marker});`
+      + '请改用 apps/starhub-workbench/src/primitives.ts 导出的裁剪入口',
+    )
+  }
+}
 
 // 先清再拷:vite 的 outDir 每次干净,但这两个落地目录不会——不清就会一代代
 // 累积带 hash 的 assets 与 sourcemap(v0.129.0 实测 staging 涨到 443 MB / 486 个文件,

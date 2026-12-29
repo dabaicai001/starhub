@@ -9,6 +9,12 @@
 
 ---
 
+## [0.153.15] - 2026-12-29
+
+### 性能
+
+- **StarHub 工作台首屏不再携带整套 markdown / KaTeX / Shiki 渲染栈**。工作台只用到 `ui-primitives` 的图标、`Menu` 和 `writeClipboard`,此前从包总入口导入会把未使用的 Markdown 渲染器、KaTeX 与 Shiki(以及 79 个动态语言包)一起打进入口 chunk。现在 Vite 把裸包名别名到裁剪入口 `apps/starhub-workbench/src/primitives.ts`,构建后还扫描产物,发现渲染栈标记即 fail loud。入口 JS 从 1.19 MB 降到 263 KB(gzip 约 322 KB → 83 KB),工作台资产从 5.66 MB / 81 个文件降到 1.55 MB / 22 个文件(gzip 约 1.08 MB → 0.43 MB),公开的 `/starhub-react/` 首屏与每个资产页 iframe 都更轻。`tsc -b`、`build:window`、1195 项前端测试与 13 项 bundle 单测通过。
+
 ## [0.153.14] - 2026-12-28
 
 ### 新增

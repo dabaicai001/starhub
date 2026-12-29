@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.153.14-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.153.15-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,8 +59,8 @@
 
 ## 当前版本
 
-### v0.153.14 (2026-12-28)
-- ✨ **AI 用户画像 0.11.1：长期记忆按项目隔离**。每条记忆新增项目归属（git 主仓库目录名或非 git 的会话工作区目录名，小写；linked worktree 通过 `.git`/`commondir` 归到主仓库）：新提取的记忆自动归属当前项目，检索只取当前项目（精确匹配）、标签精确命中当前项目的跨项目条目与手工全局记忆；不再用前缀猜测，`starhub` 与 `starhub-user-profile` 各自独立，无 `cwd` 的会话也不会看到其他项目记忆。提取时给模型的已知记忆、同文去重、经历折叠和语义整理都按项目分组，未归属旧条目在回填前不注入、不参与折叠/整理。记忆文档升到 `version: 4`，升级后后台按记忆自带的会话哈希回查会话 `cwd` 为旧记忆补上项目（查不到会话时按项目标签与同标签分布判断，仍无法判断的保持未归属；新项目/标签变化立即重试，否则每 60 秒重试），整理与提取写回基于最新文档，不覆盖并发回填。设置页每条记忆显示「项目: xxx」或「全局」。新增 `tests/project-scope.test.ts`，79 项测试通过，并在 DSH 0.2.2-rc.3 / 0.4.0-rc.1 上通过安装、设置与重启冒烟。
+### v0.153.15 (2026-12-29)
+- ⚡ **StarHub 工作台首屏不再携带整套 markdown / KaTeX / Shiki 渲染栈**。工作台只用到 `ui-primitives` 的图标、`Menu` 和 `writeClipboard`,此前从包总入口导入会把未使用的 Markdown 渲染器、KaTeX 与 Shiki(以及 79 个动态语言包)一起打进入口 chunk。现在 Vite 把裸包名别名到裁剪入口 `apps/starhub-workbench/src/primitives.ts`,构建后还扫描产物,发现渲染栈标记即 fail loud。入口 JS 从 1.19 MB 降到 263 KB(gzip 约 322 KB → 83 KB),工作台资产从 5.66 MB / 81 个文件降到 1.55 MB / 22 个文件(gzip 约 1.08 MB → 0.43 MB),公开的 `/starhub-react/` 首屏与每个资产页 iframe 都更轻。`tsc -b`、`build:window`、1195 项前端测试与 13 项 bundle 单测通过。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 

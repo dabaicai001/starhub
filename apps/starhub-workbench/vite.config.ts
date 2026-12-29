@@ -24,6 +24,12 @@ const appDir = dirname(fileURLToPath(import.meta.url))
  */
 const themeStyles = `${join(dirname(require.resolve('@deepseek-ai/dsh-client-ui-theme/package.json')), 'src', 'styles')}/`
 const clientNavSrc = `${join(appDir, '..', '..', 'packages', 'starhub', 'client-nav', 'src')}/`
+/**
+ * The upstream primitives barrel also initialises markdown/KaTeX/Shiki, which
+ * the workbench never uses. Map the bare specifier to a trimmed source barrel
+ * so only icons, Menu and writeClipboard are bundled (see src/primitives.ts).
+ */
+const primitivesShim = join(appDir, 'src', 'primitives.ts')
 
 export default defineConfig({
   plugins: [
@@ -44,6 +50,7 @@ export default defineConfig({
   },
   resolve: {
     alias: [
+      { find: /^@deepseek-ai\/dsh-client-ui-primitives$/, replacement: primitivesShim },
       { find: /^@deepseek-ai\/dsh-client-ui-theme\/styles\//, replacement: themeStyles },
       { find: /^@deepseek-ai\/dsh-starhub-client-nav\/src\//, replacement: clientNavSrc },
     ],
