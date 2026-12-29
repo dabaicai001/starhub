@@ -86,6 +86,17 @@ describe('StarHubWorkbenchPanel', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('shows diagnostics for a failed frame alongside retry', () => {
+    const { store, rerender } = renderPanel()
+    store.open({ key: 'a1', title: '验收机', url: '/starhub-react/index.html?asset=a1' })
+    rerender()
+    fireEvent.load(screen.getByTitle('验收机'))
+    expect(screen.getByRole('button', { name: '重试' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '复制诊断信息' })).toBeTruthy()
+    const details = screen.getByText('诊断信息').closest('details')
+    expect(details?.querySelector('pre')?.textContent).toContain('/starhub-react/index.html?asset=a1')
+  })
+
   it('clicking a tab activates that page; the close button closes it', () => {
     const { store, activated, closed, rerender } = renderPanel()
     store.open({ key: 'a1', title: '验收机', url: '/starhub-react/index.html?asset=a1' })

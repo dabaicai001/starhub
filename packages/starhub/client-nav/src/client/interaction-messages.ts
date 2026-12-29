@@ -85,6 +85,25 @@ const zh = {
   refreshConnectionsFailed: (error: string) => `连接列表刷新失败：${error}`,
   submittingCode: '正在提交验证码…',
   codeSubmissionFailed: (error: string) => `验证码提交失败：${error}`,
+  favorite: '收藏',
+  unfavorite: '取消收藏',
+  favoriteFailed: '收藏状态保存失败，请重试。',
+  referenceToAi: '引用给 AI',
+  referenceToAiFor: (name: string) => `引用 ${name} 给 AI`,
+  recentConnections: '最近使用',
+  searchShortcut: '按 / 聚焦搜索，回车打开第一个结果',
+  emptyHint: '连接保存在本机，随时可以编辑、测试或删除。',
+  emptySteps: [
+    '新建连接（SSH、数据库或 Docker）',
+    '打开工作台开始操作',
+    '在对话里用 @ 引用资产，让 AI 复用当前连接',
+  ],
+  workbenchTabs: 'StarHub 工作台',
+  noOpenWorkbench: '没有打开的工作台页面',
+  noOpenWorkbenchHint: '从「StarHub 工具」里打开一个资产，或返回会话。',
+  closeTab: (name: string) => `关闭 ${name}`,
+  copyDiagnostics: '复制诊断信息',
+  diagnosticsDetails: '诊断信息',
 }
 
 const en: typeof zh = {
@@ -174,6 +193,25 @@ const en: typeof zh = {
   refreshConnectionsFailed: error => `Could not refresh connections: ${error}`,
   submittingCode: 'Submitting verification code…',
   codeSubmissionFailed: error => `Could not submit the verification code: ${error}`,
+  favorite: 'Pin',
+  unfavorite: 'Unpin',
+  favoriteFailed: 'Could not save the pin. Try again.',
+  referenceToAi: 'Reference to AI',
+  referenceToAiFor: name => `Reference ${name} to AI`,
+  recentConnections: 'Recently used',
+  searchShortcut: 'Press / to search; Enter opens the first match',
+  emptyHint: 'Connections stay on this machine and can be edited, tested, or deleted at any time.',
+  emptySteps: [
+    'Create a connection (SSH, database, or Docker)',
+    'Open the workbench and get to work',
+    'Reference the asset with @ in chat so AI reuses this connection',
+  ],
+  workbenchTabs: 'StarHub workbench',
+  noOpenWorkbench: 'No workbench page is open',
+  noOpenWorkbenchHint: 'Open an asset from StarHub tools, or return to the conversation.',
+  closeTab: name => `Close ${name}`,
+  copyDiagnostics: 'Copy diagnostics',
+  diagnosticsDetails: 'Diagnostics',
 }
 
 /** UI feedback follows the language of the host or workbench document. */

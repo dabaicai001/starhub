@@ -24,7 +24,7 @@ import type { PropsRuntime, InjectFace } from '@deepseek-ai/dsh-client-ui-slots'
 // Type-only: the 'main' SlotMap row (declared by ui-layout).
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { SessionId, SnapshotStore } from '@deepseek-ai/dsh-client-runtime/client'
-import { IconCloseOutlineMedium, IconLoadingOutlineMedium } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconCloseOutlineMedium, IconLoadingOutlineMedium, writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives'
 import { interactionMessages } from './interaction-messages.ts'
 import { embeddedWorkbenchUrl, workbenchPageAssetId, type WorkbenchPanelState } from './workbench-panel.ts'
 import { listenForWorkbenchQuote, type WorkbenchQuote } from './workbench-reference.ts'
@@ -78,6 +78,8 @@ function WorkbenchFrame({ assetId, title, url, index, active = true, referenceTe
   sessionId?: SessionId | undefined
 }) {
   const [frameState, setFrameState] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [diagnosticsCopied, setDiagnosticsCopied] = useState(false)
+  const messages = interactionMessages()
   useEffect(() => {
     if (frameState !== 'loading') return
     const timer = window.setTimeout(() => { setFrameState('failed') }, 20_000)
@@ -88,6 +90,15 @@ function WorkbenchFrame({ assetId, title, url, index, active = true, referenceTe
     setFrameState('loading')
     frame.current.removeAttribute('data-starhub-ready')
     frame.current.src = url
+  }
+  const diagnostics = JSON.stringify({
+    assetId, title, url, state: frameState, at: new Date().toISOString(),
+  }, null, 2)
+  const copyDiagnostics = async (): Promise<void> => {
+    if (await writeClipboard(diagnostics)) {
+      setDiagnosticsCopied(true)
+      window.setTimeout(() => { setDiagnosticsCopied(false) }, 1500)
+    }
   }
   const frame = useRef<HTMLIFrameElement>(null)
   const tracking = useRef<ReturnType<TerminalFrameTracker>>()
@@ -128,13 +139,22 @@ function WorkbenchFrame({ assetId, title, url, index, active = true, referenceTe
       {active && frameState === 'loading' && (
         <div className={css.frameLoading} role="status">
           <IconLoadingOutlineMedium size={16} className={css.spin} />
-          {interactionMessages().loadingWorkbench}
+          {messages.loadingWorkbench}
         </div>
       )}
       {active && frameState === 'failed' && (
         <div className={clsx(css.frameLoading, css.frameFailed)}>
-          <span role="alert">{interactionMessages().workbenchLoadFailed}</span>
-          <button type="button" className={css.emptyAction} onClick={retry}>{interactionMessages().retry}</button>
+          <span role="alert">{messages.workbenchLoadFailed}</span>
+          <div className={css.frameActions}>
+            <button type="button" className={css.emptyAction} onClick={retry}>{messages.retry}</button>
+            <button type="button" className={css.emptyAction} onClick={() => void copyDiagnostics()}>
+              {diagnosticsCopied ? messages.copied : messages.copyDiagnostics}
+            </button>
+          </div>
+          <details className={css.frameDetails}>
+            <summary>{messages.diagnosticsDetails}</summary>
+            <pre>{diagnostics}</pre>
+          </details>
         </div>
       )}
     </>
@@ -179,6 +199,7 @@ export function StarHubWorkbenchPanel({
   trackTerminalFrame,
 }: StarHubWorkbenchPanelProps): JSX.Element {
   const state = useWorkbench((snapshot) => snapshot)
+  const messages = interactionMessages()
   const tabRefs = useRef(new Map<string, HTMLButtonElement>())
   const active = state.pages.find((page) => page.key === state.activeKey)
     ?? state.pages[state.pages.length - 1]
@@ -214,9 +235,9 @@ export function StarHubWorkbenchPanel({
     return (
       <div className={css.panel}>
         <div className={css.empty} role="status">
-          <span className={css.emptyTitle}>没有打开的工作台页面</span>
-          <span className={css.emptyHint}>从「StarHub 工具」里打开一个资产,或返回会话。</span>
-          <button type="button" className={css.emptyAction} onClick={closeWorkbench}>{interactionMessages().returnToConversation}</button>
+          <span className={css.emptyTitle}>{messages.noOpenWorkbench}</span>
+          <span className={css.emptyHint}>{messages.noOpenWorkbenchHint}</span>
+          <button type="button" className={css.emptyAction} onClick={closeWorkbench}>{messages.returnToConversation}</button>
         </div>
       </div>
     )
@@ -227,7 +248,7 @@ export function StarHubWorkbenchPanel({
       <div
         className={css.tabs}
         role="tablist"
-        aria-label="StarHub 工作台"
+        aria-label={messages.workbenchTabs}
         onKeyDown={moveFocus}
       >
         {state.pages.map((page, index) => {
@@ -257,8 +278,8 @@ export function StarHubWorkbenchPanel({
               </button>
               <button
                 type="button"
-                aria-label={`关闭 ${page.title}`}
-                title={`关闭 ${page.title}`}
+                aria-label={messages.closeTab(page.title)}
+                title={messages.closeTab(page.title)}
                 tabIndex={isActive ? 0 : -1}
                 className={css.tabClose}
                 onClick={() => { closePage(page.key) }}

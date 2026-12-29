@@ -340,6 +340,13 @@ export function apply(ctx: Context): void {
     // 展开该子类的资产列表或收起。
     selectSubcategory: (key: string | null) => { selection.selectSubcategory(key) },
     insertAssetReference: referenceFromTools,
+    toggleFavorite: async (asset) => {
+      const saved = await tauriInvoke<RustAsset>('update_asset', {
+        id: asset.id,
+        params: { favorite: !asset.favorite },
+      })
+      assets.applyChange({ kind: 'updated', asset: saved })
+    },
     hooks: {
       selection: selection.source,
       assets: assets.source,

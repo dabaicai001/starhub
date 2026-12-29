@@ -9,7 +9,7 @@
 *数据库 · 终端 · 文件 · 容器 · 真机 · AI —— 收进同一个窗口*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/version-v0.153.16-cyan)]()
+[![Version](https://img.shields.io/badge/version-v0.153.17-cyan)]()
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64%20%7C%20macOS%20arm64-blue)](https://github.com/dabaicai001/starhub/releases)
 [![Downloads](https://img.shields.io/badge/downloads-GitHub%20Releases-blue)](https://github.com/dabaicai001/starhub/releases)
 [![官网](https://img.shields.io/badge/官网-starthub.waouzzz.cc-cyan)](https://starthub.waouzzz.cc/)
@@ -59,8 +59,9 @@
 
 ## 当前版本
 
-### v0.153.16 (2026-12-29)
-- ⚡ **live-context / tool-context 快照改为按会话变更抑制,不再每个模型步重复追加同一份上下文**。pre-step 注入的 user message 会进入会话历史并被后续每轮请求携带:此前 `starhub-live-context` 每步最多 4000 字符、`starhub-tool-context` 每步一条选择快照,即使内容没变也反复追加,既占上下文又破坏可复用请求前缀。现在两者按会话记录上次注入的文本与 `session.surface.contentGeneration`:文本未变且 surface 未发生替换时跳过注入;压缩/替换导致 generation 变化时立即重发;选中的工具/资产清空后重新选择也会重发。连续 20 步未变化兜底重发一次(兼容不暴露 generation 的宿主)。`live-context` 30 项、`tool-context` 16 项用例通过(各新增变更抑制、替换后重发与 20 步兜底用例);`docs/技术方案.md` 与两个包 README 已同步。
+### v0.153.17 (2026-12-29)
+- ✨ **连接中心交互升级：收藏、最近使用、一键引用给 AI、搜索快捷键与空态引导**。资产行新增「引用给 AI」快捷按钮（原先只在右键菜单里）；收藏经 `update_asset` 的 `favorite` 字段持久化并在各分组内置顶，右键/更多菜单可收藏或取消收藏；打开过的连接按本机 localStorage 记录为「最近使用」快捷行（最多 4 个，不依赖 sidecar 尚未写入的 `last_used_at`）。搜索框支持按 `/` 聚焦、回车打开首个匹配；空连接列表改为三步引导（新建连接 → 打开工作台 → 在对话里 `@` 引用资产）。新增文案全部走中英字典。
+- ✨ **工作台加载失败可诊断**。iframe 加载失败时除「重试」外，新增「复制诊断信息」与可展开的诊断详情（资产 id、标题、URL、状态与时间），不必再靠猜或看控制台；空页簿与页签的无障碍文案也改走字典。
 
 > 历史版本见 [CHANGELOG.md](./CHANGELOG.md)。
 

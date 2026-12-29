@@ -18,6 +18,7 @@ import { hostBridgeCalls, restoreHostBridge, stubHostBridge } from './host-bridg
 afterEach(() => {
   cleanup()
   restoreHostBridge()
+  localStorage.clear()
 })
 
 /** 模拟无宿主桥:移除 fetch 使 isTauriRuntime() 为 false(替代旧「无 Tauri internals」预览态)。 */
@@ -58,6 +59,7 @@ function workspaceProps() {
     closeTools: vi.fn(),
     selectSubcategory: vi.fn(),
     insertAssetReference: vi.fn(),
+    toggleFavorite: vi.fn(),
     useAssets,
     useSelection,
     useExecRecords,
@@ -609,6 +611,64 @@ describe('StarHubToolWorkspace', () => {
     expect(props.selectSubcategory).toHaveBeenCalledWith(null)
     fireEvent.click(screen.getByRole('button', { name: /数据库/ }))
     expect(props.selectSubcategory).toHaveBeenCalledWith('database')
+  })
+
+  it('references an asset to AI from the inline row action', async () => {
+    const props = workspaceProps()
+    props.assets.update((draft) => { draft.assets = [sshAsset] })
+    render(<StarHubToolWorkspace {...props} />)
+    fireEvent.click(screen.getByRole('button', { name: '引用 prod-server 给 AI' }))
+    expect(props.insertAssetReference).toHaveBeenCalledWith(sshAsset)
+    expect(await screen.findByText('已引用到当前对话框')).toBeTruthy()
+  })
+
+  it('pins favorites from the row menu and sorts them first', () => {
+    const props = workspaceProps()
+    props.assets.update((draft) => {
+      draft.assets = [
+        { ...sshAsset, id: 'b1', name: 'beta', favorite: false },
+        { ...sshAsset, id: 'a1', name: 'alpha', favorite: true },
+      ]
+    })
+    render(<StarHubToolWorkspace {...props} />)
+    const names = screen.getAllByRole('listitem').map(item => item.querySelector('button')?.textContent ?? '')
+    expect(names[0]).toContain('alpha')
+    fireEvent.contextMenu(screen.getByText('beta'))
+    fireEvent.click(screen.getByRole('menuitem', { name: '收藏' }))
+    expect(props.toggleFavorite).toHaveBeenCalledWith(expect.objectContaining({ id: 'b1' }))
+  })
+
+  it('focuses search with / and opens the first match with Enter', async () => {
+    const props = workspaceProps()
+    const openAsset = vi.fn()
+    props.assets.update((draft) => {
+      draft.assets = [sshAsset, { ...sshAsset, id: 'r1', type: 'db', name: 'cache', config: { dbType: 'redis', host: '10.0.0.8' } }]
+    })
+    render(<StarHubToolWorkspace {...props} openAsset={openAsset} />)
+    fireEvent.keyDown(screen.getByRole('button', { name: /全部连接/ }), { key: '/' })
+    const search = screen.getByRole('searchbox', { name: '搜索名称、主机或类型' })
+    expect(document.activeElement).toBe(search)
+    fireEvent.change(search, { target: { value: 'cache' } })
+    fireEvent.keyDown(search, { key: 'Enter' })
+    await waitFor(() => { expect(openAsset).toHaveBeenCalledWith(expect.objectContaining({ id: 'r1' })) })
+  })
+
+  it('remembers the last opened connection and shows a quick-return row', async () => {
+    const props = workspaceProps()
+    props.assets.update((draft) => { draft.assets = [sshAsset] })
+    render(<StarHubToolWorkspace {...props} />)
+    expect(screen.queryByText('最近使用')).toBeNull()
+    fireEvent.click(screen.getByTitle('在工作台中打开 prod-server'))
+    expect(await screen.findByText('最近使用')).toBeTruthy()
+    expect(JSON.parse(localStorage.getItem('starhub.recentAssets.v1') ?? '[]')).toEqual(['a1'])
+  })
+
+  it('guides first-time users with onboarding steps when there are no connections', () => {
+    const props = workspaceProps()
+    render(<StarHubToolWorkspace {...props} />)
+    expect(screen.getByText('还没有连接')).toBeTruthy()
+    expect(screen.getByText(/新建连接（SSH、数据库或 Docker）/)).toBeTruthy()
+    expect(screen.getByText(/在对话里用 @ 引用资产/)).toBeTruthy()
   })
 
 })

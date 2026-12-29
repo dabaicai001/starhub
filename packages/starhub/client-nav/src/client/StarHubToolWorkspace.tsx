@@ -29,13 +29,15 @@ import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-runtime/client'
 import {
   IconCloseOutlineMedium, IconCopyOutlineMedium, IconEditOutlineMedium, IconEllipsisOutlineMedium,
-  IconLinkOutlineMedium, IconLoadingOutlineMedium, IconPlusOutlineMedium, IconRefreshOutlineMedium,
-  IconRightUpOutlineMedium, IconSearchOutlineMedium, IconTrashOutlineMedium,
+  IconLinkOutlineMedium, IconLoadingOutlineMedium, IconPinFillMedium, IconPinOutlineMedium,
+  IconPlusOutlineMedium, IconRefreshOutlineMedium, IconRightUpOutlineMedium, IconSearchOutlineMedium,
+  IconTrashOutlineMedium,
   writeClipboard, type MenuEntry,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import { STARHUB_SUBCATEGORIES, assetRowBadge, assetSubtitle, assetWindowUrl, type StarHubAsset } from './sections.ts'
 import { tauriInvoke } from './tauri.ts'
 import type { ConnectionManagerOverlay, RustAsset, StarHubAssetListState, ToolSelection } from './store.ts'
+import { readRecentAssetIds, rememberRecentAssetId } from './asset-activity.ts'
 import { ContextMenu, useContextMenu } from './ContextMenu.tsx'
 import { ExecRecordList } from './conn/ExecRecordList.tsx'
 import type { ExecRecordsState } from './conn/exec-records.ts'
@@ -121,6 +123,8 @@ export interface StarHubToolWorkspaceInjected {
   selectSubcategory: (key: string | null) => void
   /** 把资产作为引用 chip 插入当前会话对话框并轻绑定资产上下文(资产行右键「引用到当前对话框」)。 */
   insertAssetReference: (asset: RustAsset) => void | Promise<void>
+  /** Persist the favorite/pin bit for one asset. */
+  toggleFavorite: (asset: RustAsset) => void | Promise<void>
   hooks: {
     selection: SnapshotStore<ToolSelection>
     assets: SnapshotStore<StarHubAssetListState>
@@ -134,7 +138,7 @@ export type StarHubToolWorkspaceProps = InjectFace<StarHubToolWorkspaceInjected>
 }
 
 /** 单个资产行:打开工作台、编辑连接及右键操作。 */
-function AssetRow({ asset, badgeLabel, active, onOpenInPage, onReference, onEdit, onNotice }: {
+function AssetRow({ asset, badgeLabel, active, onOpenInPage, onReference, onEdit, onToggleFavorite, onNotice }: {
   asset: RustAsset
   badgeLabel: string
   /** 当前打开(选中)的资产行高亮。 */
@@ -144,6 +148,7 @@ function AssetRow({ asset, badgeLabel, active, onOpenInPage, onReference, onEdit
   /** 引用到当前对话框:插入 `@` 引用 chip 并轻绑定资产上下文。 */
   onReference: () => void | Promise<void>
   onEdit: () => void
+  onToggleFavorite: () => void | Promise<void>
   /** 面板级瞬时提示(唤起系统浏览器两条路都不通时给出可见反馈)。 */
   onNotice: (text: string) => void
 }) {
@@ -153,6 +158,7 @@ function AssetRow({ asset, badgeLabel, active, onOpenInPage, onReference, onEdit
   const [openingBrowser, setOpeningBrowser] = useState(false)
   const [openingWorkbench, setOpeningWorkbench] = useState(false)
   const [referencing, setReferencing] = useState(false)
+  const [favoriteBusy, setFavoriteBusy] = useState(false)
   useEffect(() => {
     if (!copied) return
     const timer = window.setTimeout(() => { setCopied(false) }, 1500)
@@ -191,11 +197,28 @@ function AssetRow({ asset, badgeLabel, active, onOpenInPage, onReference, onEdit
       setReferencing(false)
     }
   }
+  const toggleFavorite = async (): Promise<void> => {
+    if (favoriteBusy) return
+    setFavoriteBusy(true)
+    try {
+      await onToggleFavorite()
+    } catch {
+      onNotice(messages.favoriteFailed)
+    } finally {
+      setFavoriteBusy(false)
+    }
+  }
   const pending = openingBrowser ? messages.openingBrowser : openingWorkbench ? messages.loadingWorkbench : ''
   const items: MenuEntry[] = [
     { id: 'open-new-tab', label: messages.openInNewTab, icon: <IconPlusOutlineMedium />, disabled: openingWorkbench },
     { id: 'open-in-browser', label: messages.openInBrowser, icon: <IconRightUpOutlineMedium />, disabled: openingBrowser },
     { id: 'reference', label: messages.referenceConversation, icon: <IconLinkOutlineMedium />, disabled: referencing },
+    {
+      id: 'favorite',
+      label: asset.favorite ? messages.unfavorite : messages.favorite,
+      icon: asset.favorite ? <IconPinFillMedium /> : <IconPinOutlineMedium />,
+      disabled: favoriteBusy,
+    },
     { id: 'edit', label: messages.edit, icon: <IconEditOutlineMedium /> },
     { id: 'copy', label: copied ? messages.copied : messages.copyConnection, icon: <IconCopyOutlineMedium /> },
     { type: 'separator', id: 'asset-delete-separator' },
@@ -215,7 +238,10 @@ function AssetRow({ asset, badgeLabel, active, onOpenInPage, onReference, onEdit
         onClick={() => void openInPage()}
       >
         <span className={css.assetText}>
-          <span className={css.rowName}>{asset.name}</span>
+          <span className={css.rowName}>
+            {asset.favorite && <IconPinFillMedium size={11} className={css.favoriteMark} aria-hidden="true" />}
+            <span className={css.rowNameText}>{asset.name}</span>
+          </span>
           {(pending !== '' || subtitle !== '') && (
             <span className={css.rowSub}>{pending || subtitle}</span>
           )}
@@ -233,6 +259,17 @@ function AssetRow({ asset, badgeLabel, active, onOpenInPage, onReference, onEdit
         onClick={onEdit}
       >
         <IconEditOutlineMedium size={15} />
+      </button>
+      <button
+        type="button"
+        className={css.iconButton}
+        title={messages.referenceToAi}
+        aria-label={messages.referenceToAiFor(asset.name)}
+        aria-busy={referencing}
+        disabled={referencing}
+        onClick={() => void reference()}
+      >
+        <IconLinkOutlineMedium size={15} />
       </button>
       <button
         type="button"
@@ -259,6 +296,7 @@ function AssetRow({ asset, badgeLabel, active, onOpenInPage, onReference, onEdit
           if (id === 'open-new-tab') void openInPage(true)
           else if (id === 'open-in-browser') void openInBrowser()
           else if (id === 'reference') void reference()
+          else if (id === 'favorite') void toggleFavorite()
           else if (id === 'edit' || id === 'delete') onEdit()
           else if (id === 'copy') {
             const text = subtitle === '' ? asset.name : `${asset.name} ${subtitle}`
@@ -286,7 +324,7 @@ function AssetRow({ asset, badgeLabel, active, onOpenInPage, onReference, onEdit
 export function StarHubToolWorkspace({
   openAsset, refreshAssets, openConnectionManager, dismissConnectionChange,
   openExecRecords, clearExecRecords, disconnectExecSession,
-  closeTools, closeToolsLabel, selectSubcategory, insertAssetReference,
+  closeTools, closeToolsLabel, selectSubcategory, insertAssetReference, toggleFavorite,
   useSelection, useAssets, useExecRecords,
 }: StarHubToolWorkspaceProps) {
   const assets = useAssets(s => s.assets)
@@ -309,6 +347,7 @@ export function StarHubToolWorkspace({
   const execRecords = useExecRecords?.(s => s.records) ?? []
   const [search, setSearch] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
+  const [recentIds, setRecentIds] = useState<string[]>(() => readRecentAssetIds())
   const groupId = useId()
   // 面板级瞬时提示(「在浏览器中打开」失败时不再静默):6s 自动消失。
   const [notice, setNotice] = useState<string | null>(null)
@@ -320,8 +359,18 @@ export function StarHubToolWorkspace({
 
   const openSavedConnection = async (asset: RustAsset): Promise<void> => {
     try {
+      setRecentIds(rememberRecentAssetId(asset.id))
       await openAsset(asset)
       dismissConnectionChange()
+    } catch (error) {
+      setNotice(messages.workbenchOpenFailed(error instanceof Error ? error.message : String(error)))
+    }
+  }
+
+  const openWithFeedback = async (asset: RustAsset): Promise<void> => {
+    try {
+      setRecentIds(rememberRecentAssetId(asset.id))
+      await openAsset(asset)
     } catch (error) {
       setNotice(messages.workbenchOpenFailed(error instanceof Error ? error.message : String(error)))
     }
@@ -347,7 +396,7 @@ export function StarHubToolWorkspace({
     const matches = connections.filter(({ asset, badge }) => {
       const fields = `${asset.name} ${assetSubtitle(asset)} ${badge} ${asset.type} ${category.label}`.toLowerCase()
       return terms.every(term => fields.includes(term))
-    })
+    }).sort((left, right) => Number(right.asset.favorite) - Number(left.asset.favorite))
     return { category, connections, matches }
   })
   const total = groups.reduce((count, group) => count + group.connections.length, 0)
@@ -356,9 +405,24 @@ export function StarHubToolWorkspace({
   )
   const visibleCount = visibleGroups.reduce((count, group) => count + group.matches.length, 0)
   const hasAssets = !preview && visibleCount > 0
+  const firstMatch = terms.length > 0 ? visibleGroups[0]?.matches[0]?.asset : undefined
+  const recentAssets = recentIds
+    .map(id => assets.find(asset => asset.id === id))
+    .filter((asset): asset is RustAsset => asset !== undefined)
 
   return (
-    <div className={css.panel}>
+    <div
+      className={css.panel}
+      onKeyDown={event => {
+        if (event.defaultPrevented || event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
+        const target = event.target as HTMLElement | null
+        if (target !== null && target.closest('input, textarea, select, [contenteditable="true"]') !== null) return
+        if (android || searchRef.current === null) return
+        event.preventDefault()
+        searchRef.current.focus()
+        searchRef.current.select()
+      }}
+    >
       {execViewOpen ? (
         <ExecRecordList
           records={execRecords}
@@ -404,11 +468,18 @@ export function StarHubToolWorkspace({
           </nav>
           {!android && (
             <div className={css.searchBar}>
-              <div className={css.searchField}>
+              <div className={css.searchField} title={messages.searchShortcut}>
                 <IconSearchOutlineMedium size={16} />
                 <input ref={searchRef} type="search" value={search} placeholder={messages.searchConnections} aria-label={messages.searchConnections}
                   onChange={event => { setSearch(event.target.value) }}
-                  onKeyDown={event => { if (event.key === 'Escape') setSearch('') }} />
+                  onKeyDown={event => {
+                    if (event.key === 'Escape') setSearch('')
+                    if (event.key === 'Enter' && firstMatch !== undefined) {
+                      event.preventDefault()
+                      void openWithFeedback(firstMatch)
+                    }
+                  }} />
+                {search === '' && <kbd className={css.searchHint} aria-hidden="true">/</kbd>}
                 {search !== '' && <button type="button" className={css.iconButton} aria-label={messages.clearConnectionSearch}
                   onClick={clearSearch}><IconCloseOutlineMedium size={14} /></button>}
               </div>
@@ -430,6 +501,24 @@ export function StarHubToolWorkspace({
               <button type="button" className={css.iconButton} aria-label={messages.dismissConnectionNotice} onClick={dismissConnectionChange}>
                 <IconCloseOutlineMedium size={13} />
               </button>
+            </div>
+          )}
+          {recentAssets.length > 0 && activeCategory === undefined && terms.length === 0 && !android && (
+            <div className={css.recentBar} aria-label={messages.recentConnections}>
+              <span className={css.recentLabel}>{messages.recentConnections}</span>
+              <div className={css.recentChips}>
+                {recentAssets.map(asset => (
+                  <button
+                    key={asset.id}
+                    type="button"
+                    className={css.recentChip}
+                    title={assetSubtitle(asset) === '' ? asset.name : `${asset.name} · ${assetSubtitle(asset)}`}
+                    onClick={() => void openWithFeedback(asset)}
+                  >
+                    {asset.name}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
           <div className={css.content}>
@@ -459,9 +548,13 @@ export function StarHubToolWorkspace({
                           {matches.map(({ asset, badge }) => (
                             <AssetRow key={asset.id} asset={asset} badgeLabel={badge}
                               active={(createdAsset?.id ?? activeAssetId) === asset.id}
-                              onOpenInPage={newTab => newTab ? openAsset(asset, true) : openAsset(asset)}
+                              onOpenInPage={newTab => {
+                                setRecentIds(rememberRecentAssetId(asset.id))
+                                return newTab ? openAsset(asset, true) : openAsset(asset)
+                              }}
                               onReference={() => insertAssetReference(asset)}
                               onEdit={() => { openConnectionManager(asset) }}
+                              onToggleFavorite={() => toggleFavorite(asset)}
                               onNotice={setNotice} />
                           ))}
                         </ul>
@@ -472,6 +565,14 @@ export function StarHubToolWorkspace({
                         <IconSearchOutlineMedium size={23} />
                         <strong role="status">{terms.length > 0 ? messages.noConnectionMatches
                           : activeCategory === undefined ? messages.noConnections : messages.noCategoryConnections(activeCategory.label)}</strong>
+                        {terms.length === 0 && activeCategory === undefined && (
+                          <>
+                            <p className={css.emptyHint}>{messages.emptyHint}</p>
+                            <ol className={css.steps}>
+                              {messages.emptySteps.map(step => <li key={step}>{step}</li>)}
+                            </ol>
+                          </>
+                        )}
                         <button type="button" className={css.secondaryButton} onClick={terms.length > 0 ? clearSearch : createConnection}>
                           {terms.length > 0 ? messages.clearConnectionSearch : messages.createConnection}
                         </button>
