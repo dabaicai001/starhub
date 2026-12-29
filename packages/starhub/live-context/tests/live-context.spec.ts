@@ -291,6 +291,48 @@ describe('starhub-live-context plugin apply', () => {
     expect(messages).toHaveLength(2)
   })
 
+  it('suppresses an unchanged snapshot and re-injects after a surface replacement or content change', async () => {
+    const events = seedEvents()
+    const { ctx, listeners } = makeCtx({
+      'starhub-session-registry': seedRegistry(),
+      'starhub-domain-events': events,
+      'sdk-transport': makeTransport(SNAPSHOT).transport,
+    })
+    apply(ctx, { enabled: true, maxEvents: 10, maxSnapshotChars: 4000 })
+    const next = async (): Promise<PreStepDecision> => ({ kind: 'enter', messages: [] })
+    const session = { id: OWN_SESSION, surface: { contentGeneration: 1 } }
+    const payload = () => ({ agent: { session }, signal: new AbortController().signal })
+    const count = (decision: PreStepDecision | undefined): number =>
+      (decision as unknown as { kind: 'enter'; messages: unknown[] }).messages.length
+
+    expect(count(await listeners[0]?.(payload(), next))).toBe(1)
+    expect(count(await listeners[0]?.(payload(), next))).toBe(0)
+    session.surface.contentGeneration = 2
+    expect(count(await listeners[0]?.(payload(), next))).toBe(1)
+    events.push({ kind: 'ssh.exec_completed', assetId: 'a1', ts: 200, summary: 'ran pwd' })
+    expect(count(await listeners[0]?.(payload(), next))).toBe(1)
+    expect(count(await listeners[0]?.(payload(), next))).toBe(0)
+  })
+
+  it('refreshes an unchanged snapshot after 20 suppressed steps when no surface generation is exposed', async () => {
+    const { ctx, listeners } = makeCtx({
+      'starhub-session-registry': seedRegistry(),
+      'starhub-domain-events': seedEvents(),
+    })
+    apply(ctx, { enabled: true, maxEvents: 10, maxSnapshotChars: 4000 })
+    const next = async (): Promise<PreStepDecision> => ({ kind: 'enter', messages: [] })
+    const count = (decision: PreStepDecision | undefined): number =>
+      (decision as unknown as { kind: 'enter'; messages: unknown[] }).messages.length
+    const session = { id: OWN_SESSION }
+    const payload = () => ({ agent: { session }, signal: new AbortController().signal })
+
+    expect(count(await listeners[0]?.(payload(), next))).toBe(1)
+    for (let index = 0; index < 20; index += 1) {
+      expect(count(await listeners[0]?.(payload(), next))).toBe(0)
+    }
+    expect(count(await listeners[0]?.(payload(), next))).toBe(1)
+  })
+
   it('passes through a rejected or aborted pre-step without injecting', async () => {
     const { ctx, listeners } = makeCtx({
       'starhub-session-registry': seedRegistry(),

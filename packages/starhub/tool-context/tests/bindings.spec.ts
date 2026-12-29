@@ -92,6 +92,34 @@ describe('turn target', () => {
     await step({ agent: db, turn: 1, signal: new AbortController().signal }, next)
     expect(target(db)).toBeUndefined()
   })
+
+  it('injects an unchanged selection once, again after a surface replacement, and again when it changes', async () => {
+    type Step = (payload: { agent: Agent; turn: number; signal: AbortSignal }, next: () => Promise<PreStepDecision>) => Promise<PreStepDecision>
+    let step!: Step
+    const bindings: Record<string, string> = {
+      s1: entry({ subcategory: 'terminal', assetId: 'a1', assetName: 'web-1', routePrefix: '/ssh', assetType: 'ssh' }),
+    }
+    apply({
+      on: (_event: string, listener: Step) => { step = listener },
+      provide: () => undefined,
+    } as unknown as Context, makeConfig({ bindings }))
+    const next = async (): Promise<PreStepDecision> => ({ kind: 'enter', messages: [] })
+    const session = { id: 's1', surface: { contentGeneration: 1 } }
+    const agent = { session } as unknown as Agent
+    const call = async (turn: number) => step(
+      { agent, turn, signal: new AbortController().signal }, next,
+    )
+    const count = (decision: PreStepDecision | undefined): number =>
+      (decision as unknown as { messages: unknown[] }).messages.length
+
+    expect(count(await call(1))).toBe(1)
+    expect(count(await call(1))).toBe(0)
+    session.surface.contentGeneration = 2
+    expect(count(await call(1))).toBe(1)
+    bindings.s1 = entry({ subcategory: 'terminal', assetId: 'a1', assetName: 'web-2', routePrefix: '/ssh', assetType: 'ssh' })
+    expect(count(await call(2))).toBe(1)
+    expect(count(await call(2))).toBe(0)
+  })
 })
 
 describe('readToolContextFor', () => {

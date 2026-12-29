@@ -18,13 +18,14 @@ A plugin-sourced user message naming the current selection, e.g. `Tool: database
 
 #### Token effect
 
-One short list per request, only while a tool or asset is selected.
+One short list, only while a tool or asset is selected. Within one session it is appended only when the rendered selection changes (or the session surface is replaced by compaction); unchanged steps do not add another copy, with a 20-step fallback refresh.
 
 #### KV Cache effect
 
-Per-step snapshot; the text changes only when the selection changes.
+Injected on change; unchanged steps leave the request prefix untouched.
 
 ## Known Limitations and Deferred Work
 
 - 只携带"当前选择"快照,不携带资产连接状态/凭据信息;深度上下文(库表、连接健康)由各工作台自身承担。
 - 选择写入依赖 client-nav 在切换时主动 `settings.update`;宿主进程重启后未重选前 namespace 保留旧值。
+- 压缩后的重发依赖会话 `surface.contentGeneration`;宿主不暴露该字段时每 20 步兜底重发一次。

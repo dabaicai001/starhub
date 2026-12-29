@@ -33,6 +33,32 @@ export const name = 'starhub-tool-context'
 /** The agent registry (settings 命名空间由 Config 派生,无需注入 settings 服务)。 */
 export const inject = ['agents']
 
+/**
+ * Consecutive unchanged pre-steps after which the selection snapshot is
+ * re-injected even when the text is identical. A safety net for hosts without
+ * a readable surface generation; a changed generation re-injects immediately.
+ */
+const SNAPSHOT_REFRESH_STEPS = 20
+
+/** Last injected selection snapshot for one session. */
+interface SelectionSnapshotState {
+  text: string
+  /** Session surface generation; DSH bumps it when a replace rewrites history. */
+  generation: number | undefined
+  skipped: number
+}
+
+/**
+ * Read the session surface generation when the host exposes it. A replacement
+ * (compaction) can drop the earlier snapshot, so it must be sent again.
+ * @param session - agent session; older hosts may not carry `surface`.
+ * @returns the generation, or undefined when unavailable.
+ */
+function surfaceGeneration(session: unknown): number | undefined {
+  const value = (session as { surface?: { contentGeneration?: unknown } } | undefined)?.surface?.contentGeneration
+  return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined
+}
+
 /** Settings namespace holding the current StarHub tool selection (profile entry id). */
 export const TOOL_CONTEXT_NAMESPACE = 'starhub-tool-context'
 
@@ -291,6 +317,10 @@ function toolHintFor(value: StarHubToolContextValue): string | null {
  */
 export function apply(ctx: Context, config: Config): void {
   const turnContexts = new WeakMap<Agent, { turn: number; signal: AbortSignal; value: StarHubToolContextValue }>()
+  // The snapshot is a user message appended to the conversation. Selection
+  // usually stays put across steps and turns, so only inject it when the
+  // rendered text (or the surface generation) changes, with a bounded refresh.
+  const snapshots = new WeakMap<object, SelectionSnapshotState>()
   ctx.provide('starhub-turn-target', (agent: Agent, signal?: AbortSignal): TurnTarget | undefined => {
     const active = turnContexts.get(agent)
     if (active === undefined || active.signal.aborted || (signal !== undefined && active.signal !== signal)) return undefined
@@ -323,7 +353,18 @@ export function apply(ctx: Context, config: Config): void {
       : readToolContextFor(config, agent.session.id)
     turnContexts.set(agent, { turn, signal, value })
     const text = renderToolContext(value)
-    if (text === null) return decision
+    if (text === null) {
+      snapshots.delete(agent.session)
+      return decision
+    }
+    const generation = surfaceGeneration(agent.session)
+    const previous = snapshots.get(agent.session)
+    if (previous !== undefined && previous.text === text && previous.generation === generation &&
+      previous.skipped < SNAPSHOT_REFRESH_STEPS) {
+      snapshots.set(agent.session, { ...previous, skipped: previous.skipped + 1 })
+      return decision
+    }
+    snapshots.set(agent.session, { text, generation, skipped: 0 })
     return {
       kind: 'enter',
       messages: [

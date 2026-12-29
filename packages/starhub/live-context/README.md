@@ -38,16 +38,15 @@ StarHub 本地包(联动契约 §2.2/§5,方案 M3,不在上游):`agent/pre-step
 
 #### Token effect
 
-每次注入最多约 `maxSnapshotChars` 字符(默认 4000)的新文本,进入该请求的消息历史并被计入后续轮次,直到其他包压缩;高频会话中这是可观的上下文成本,`maxEvents` / `maxSnapshotChars` 是部署侧调优旋钮,`enabled` 可整体关闭。
+每次注入最多约 `maxSnapshotChars` 字符(默认 4000)的新文本,进入该请求的消息历史并被计入后续轮次,直到其他包压缩。**同一会话只在快照文本变化或 surface 被替换(压缩)时追加消息**:未变化的步骤不再重复注入;一段会话连续 20 步未变化会兜底重发一次(用于宿主不暴露 surface generation 时也能刷新)。`maxEvents` / `maxSnapshotChars` 仍是部署侧调优旋钮,`enabled` 可整体关闭。
 
 #### KV Cache effect
 
-注入内容随宿主状态变化而变化,会破坏可复用请求前缀的稳定性;live-context 每次 pre-step 都重新组装,未做变更抑制(变更抑制留待后续增强)。
+只在文本变化、surface 替换或 20 步兜底刷新时追加消息;未变化的步骤不再向请求尾部追加内容,可复用请求前缀保持稳定。
 
 ## Known Limitations and Deferred Work
 
-- **每步都注入**:不做变更抑制/去重,高频变更的会话每轮都会重新注入(可能
-  破坏 KV cache 前缀稳定性);按状态哈希抑制注入是明确的后续增强。
+- **每步仍会组装快照做比较**:文本未变化时只消耗本地组装与比较,不再追加消息;高频变化的会话仍会在每次变化时注入新版快照。压缩后的重发依赖会话 `surface.contentGeneration`(读不到时退回 20 步兜底)。
 - **快照文本不含敏感值校验**:注入内容直接来自宿主事件/快照字段,敏感值
   脱敏由宿主侧(契约 §1 summary 规则、§8 约束)负责,dsh 侧不做二次清洗。
 - **pull 不随 abort 取消**:`sdk-transport` 的 peer 接口不携带 AbortSignal,

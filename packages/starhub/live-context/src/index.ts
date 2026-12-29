@@ -58,6 +58,34 @@ const LIVE_SNAPSHOT_TTL_MS = 3_000
 /** pull 失败后的冷却:这段期间不再试,避免每一步都等满预算。 */
 const LIVE_SNAPSHOT_COOLDOWN_MS = 15_000
 
+/**
+ * Consecutive unchanged pre-steps after which the snapshot is re-injected even
+ * when the text is identical. A safety net for hosts that do not expose the
+ * surface generation (compaction detection); with a readable generation the
+ * snapshot is re-sent immediately after a surface replacement instead.
+ */
+const SNAPSHOT_REFRESH_STEPS = 20
+
+/** What one session last received, so an unchanged snapshot is not appended again. */
+interface SnapshotState {
+  text: string
+  /** Session surface generation at injection; a change means older messages were replaced. */
+  generation: number | undefined
+  skipped: number
+}
+
+/**
+ * Read the session surface generation when the host exposes it. DSH bumps it
+ * when a `replace`/projection rewrites the visible history (compaction), which
+ * drops the previously injected snapshot and requires re-injection.
+ * @param session - agent session; older hosts may not carry `surface`.
+ * @returns the generation, or undefined when unavailable.
+ */
+function surfaceGeneration(session: unknown): number | undefined {
+  const value = (session as { surface?: { contentGeneration?: unknown } } | undefined)?.surface?.contentGeneration
+  return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined
+}
+
 /** 截断时追加的省略号(截断后总长仍 ≤ maxSnapshotChars)。 */
 const TRUNCATION_ELLIPSIS = '…'
 
@@ -354,6 +382,11 @@ export function apply(ctx: Context, config: Config): void {
       ttlMs: resolved.snapshotTtlMs,
       cooldownMs: resolved.snapshotCooldownMs,
     })
+    // The pre-step user message is appended to the conversation, so re-sending
+    // the same snapshot every step multiplies a 4 KB block across the whole
+    // session and churns the reusable request prefix. Only inject when the
+    // text (or the surface generation) changes, with a bounded refresh.
+    const snapshots = new WeakMap<object, SnapshotState>()
 
     return ctx.on('agent/pre-step', async (
       { agent, signal },
@@ -367,7 +400,18 @@ export function apply(ctx: Context, config: Config): void {
         registry, events, getTransport(), resolved.maxEvents, resolved.maxSnapshotChars,
         String(agent.session.id), cache,
       )
-      if (text === null) return decision
+      if (text === null) {
+        snapshots.delete(agent.session)
+        return decision
+      }
+      const generation = surfaceGeneration(agent.session)
+      const previous = snapshots.get(agent.session)
+      if (previous !== undefined && previous.text === text && previous.generation === generation &&
+        previous.skipped < SNAPSHOT_REFRESH_STEPS) {
+        snapshots.set(agent.session, { ...previous, skipped: previous.skipped + 1 })
+        return decision
+      }
+      snapshots.set(agent.session, { text, generation, skipped: 0 })
       return {
         kind: 'enter',
         messages: [
