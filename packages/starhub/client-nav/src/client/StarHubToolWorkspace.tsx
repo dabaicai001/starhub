@@ -473,6 +473,8 @@ export function StarHubToolWorkspace({
                 <input ref={searchRef} type="search" value={search} placeholder={messages.searchConnections} aria-label={messages.searchConnections}
                   onChange={event => { setSearch(event.target.value) }}
                   onKeyDown={event => {
+                    // Enter/Escape belong to the IME candidate window while composing (CJK input).
+                    if (event.nativeEvent.isComposing) return
                     if (event.key === 'Escape') setSearch('')
                     if (event.key === 'Enter' && firstMatch !== undefined) {
                       event.preventDefault()

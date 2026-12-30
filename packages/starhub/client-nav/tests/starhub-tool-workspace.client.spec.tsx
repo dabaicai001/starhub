@@ -663,6 +663,17 @@ describe('StarHubToolWorkspace', () => {
     expect(JSON.parse(localStorage.getItem('starhub.recentAssets.v1') ?? '[]')).toEqual(['a1'])
   })
 
+  it('leaves Enter to the IME while a search is composing text', () => {
+    const props = workspaceProps()
+    const openAsset = vi.fn()
+    props.assets.update((draft) => { draft.assets = [sshAsset] })
+    render(<StarHubToolWorkspace {...props} openAsset={openAsset} />)
+    const search = screen.getByRole('searchbox', { name: '搜索名称、主机或类型' })
+    fireEvent.change(search, { target: { value: 'prod' } })
+    fireEvent.keyDown(search, { key: 'Enter', isComposing: true })
+    expect(openAsset).not.toHaveBeenCalled()
+  })
+
   it('guides first-time users with onboarding steps when there are no connections', () => {
     const props = workspaceProps()
     render(<StarHubToolWorkspace {...props} />)
