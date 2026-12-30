@@ -37,6 +37,7 @@ import type { RustAsset } from '../store.ts'
 import { SftpPanel } from './SftpPanel.tsx'
 import { ContextMenu, useContextMenu } from '../ContextMenu.tsx'
 import { interactionMessages } from '../interaction-messages.ts'
+import { SkeletonRows } from '../Skeleton.tsx'
 import { WorkbenchQuoteDialog } from '../WorkbenchQuoteDialog.tsx'
 import type { WorkbenchQuote } from '../workbench-reference.ts'
 import { exposeConnectedTerminal, requestTerminalReference } from './reference.ts'
@@ -1282,6 +1283,14 @@ export function SshTerminalOverlay({ asset, onClose, page = false, embedded = fa
             <div className={css.terminalLayer} onContextMenu={embedded ? terminalMenu.onContextMenu : undefined}
               onKeyDown={embedded ? terminalMenu.onKeyDown : undefined}>
               <div ref={host} className={css.terminal} />
+              {!connected && !closed && (
+                <div className={css.connectOverlay} aria-hidden="true">
+                  <div className={css.connectSkeleton}>
+                    <SkeletonRows rows={6} widths={['68%', '82%', '54%', '76%', '62%', '48%']} rowHeight={11} gap={10} />
+                  </div>
+                  <span className={css.connectHint}>正在建立 SSH 连接…</span>
+                </div>
+              )}
               {embedded && (
                 <ContextMenu menu={terminalMenu} items={[
                   { id: 'reference', label: messages.referenceConversation, icon: <IconLinkOutlineMedium />, disabled: !connected || referencingTerminal },

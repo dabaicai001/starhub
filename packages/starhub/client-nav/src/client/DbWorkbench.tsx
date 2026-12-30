@@ -40,6 +40,7 @@ import type { WorkbenchQuote } from './workbench-reference.ts'
 import { SqlEditor, type SqlCompletionSchema } from './SqlEditor.tsx'
 import { ContextMenu, useContextMenu } from './ContextMenu.tsx'
 import { TabPane } from './TabPane.tsx'
+import { SkeletonRows } from './Skeleton.tsx'
 import {
   IconBrowseOutlineMedium, IconChevronDownOutlineMedium, IconChevronRightOutlineMedium, IconClockOutlineMedium,
   IconCloseFillMedium, IconCloseOutlineMedium, IconCodeOutlineMedium, IconCopyOutlineMedium, IconDatabaseOutlineMedium,
@@ -1430,9 +1431,7 @@ export function DbWorkbench({ asset, onClose, embedded = false }: { asset: RustA
             <div className={css.treeScroll}>
               {dbsLoading && (
                 <div className={css.skeleton} aria-label="加载数据库">
-                  <div className={css.skeletonBar} style={{ width: '82%' }} />
-                  <div className={css.skeletonBar} style={{ width: '64%' }} />
-                  <div className={css.skeletonBar} style={{ width: '74%' }} />
+                  <SkeletonRows rows={5} widths={['82%', '64%', '74%', '56%', '70%']} rowHeight={12} gap={8} />
                 </div>
               )}
               {!dbsLoading && dbs.length === 0 && !connectError && <div className={css.treeEmpty}>无数据库</div>}
@@ -1573,6 +1572,11 @@ export function DbWorkbench({ asset, onClose, embedded = false }: { asset: RustA
               <div className={css.placeholder}>
                 <span className={css.placeholderIcon} aria-hidden="true"><IconDatabaseOutlineMedium size={30} /></span>
                 <span className={css.placeholderTitle}>连接数据库后将在此显示 SQL 编辑器</span>
+                {!connected && (
+                  <div className={css.placeholderSkeleton} aria-hidden="true">
+                    <SkeletonRows rows={3} widths={['72%', '52%', '62%']} rowHeight={11} gap={8} />
+                  </div>
+                )}
               </div>
             )}
           </section>

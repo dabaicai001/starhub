@@ -156,3 +156,88 @@
 :global(.embedded-workbench) .title {
   display: none;
 }
+
+/* ── Loading skeletons, motion and empty-state surface ─────── */
+
+.dbLoading { display: flex; flex-direction: column; gap: 4px; }
+.dbLoadingSkeleton { padding: 6px 8px 2px; }
+
+.placeholder {
+  margin: 14px;
+  gap: 10px;
+  border: 0.5px dashed var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.placeholderIcon {
+  display: inline-flex;
+  width: 56px;
+  height: 56px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.dbRow:focus-visible,
+.keyMain:focus-visible,
+.iconButton:focus-visible,
+.primaryButton:focus-visible,
+.secondaryButton:focus-visible,
+.retryButton:focus-visible,
+.dangerButton:focus-visible,
+.closeButton:focus-visible,
+.miniButton:focus-visible,
+.miniDanger:focus-visible,
+.mainTab:focus-visible,
+.mainTabActive:focus-visible,
+.analysisKeyButton:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+@keyframes redis-workbench-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes redis-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel { animation: redis-workbench-in var(--ds-transition-duration) var(--ds-ease-in-out) both; }
+  .modalBackdrop { animation: redis-backdrop-in var(--ds-transition-duration-fast) var(--ds-ease-in-out); }
+  .modal { animation: redis-workbench-in var(--ds-transition-duration) var(--ds-ease-in-out) both; }
+  .toast { animation: redis-workbench-in var(--ds-transition-duration) var(--ds-ease-in-out) both; }
+  .dbRow,
+  .keyRow,
+  .keyMain,
+  .iconButton,
+  .primaryButton,
+  .secondaryButton,
+  .retryButton,
+  .dangerButton,
+  .closeButton,
+  .miniButton,
+  .miniDanger,
+  .mainTab,
+  .mainTabActive,
+  .searchInput,
+  .dbSearch,
+  .dbTypeFilter,
+  .analysisInput,
+  .modalSelect {
+    transition:
+      background-color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      border-color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      box-shadow var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      opacity var(--ds-transition-duration-fast) var(--ds-ease-in-out);
+  }
+}

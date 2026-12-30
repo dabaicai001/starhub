@@ -56,6 +56,7 @@ import {
   redisExecute, redisGetValue, redisQuote, redisSet,
   type RedisCommandResult,
 } from './redis-service.ts'
+import { SkeletonRows } from '../Skeleton.tsx'
 import css from './RedisValueEditor.module.css'
 
 /** 结构类型字段行(hash/list/set/zset 通用;zset 用 value 承载 score)。 */
@@ -400,7 +401,14 @@ export function RedisValueEditor({ connId, redisKey, keyType, focusAddOnMount, o
         </div>
       </div>
 
-      {model.loading && <div className={css.center}>加载中…</div>}
+      {model.loading && (
+        <div className={`${css.center} ${css.loadingEditor}`} role="status">
+          <div className={css.editorSkeleton} aria-hidden="true">
+            <SkeletonRows rows={5} widths={['86%', '70%', '78%', '58%', '66%']} rowHeight={12} gap={10} />
+          </div>
+          <span>加载中…</span>
+        </div>
+      )}
 
       {!model.loading && model.error !== '' && (
         <div className={css.center}>

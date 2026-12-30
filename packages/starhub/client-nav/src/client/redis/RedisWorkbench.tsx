@@ -64,7 +64,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   IconChevronDownOutlineMedium, IconChevronRightOutlineMedium, IconCloseFillMedium, IconCloseOutlineMedium,
-  IconCodeOutlineMedium, IconCopyOutlineMedium, IconEditOutlineMedium, IconPlusOutlineMedium, IconTrashOutlineMedium,
+  IconCodeOutlineMedium, IconCopyOutlineMedium, IconDataOutlineMedium, IconEditOutlineMedium, IconPlusOutlineMedium,
+  IconTrashOutlineMedium,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { MenuEntry } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { RustAsset } from '../store.ts'
@@ -75,6 +76,7 @@ import { RedisAnalysisPanel } from './RedisAnalysisPanel.tsx'
 import { ContextMenu, useContextMenu } from '../ContextMenu.tsx'
 import { TabPane } from '../TabPane.tsx'
 import { interactionMessages } from '../interaction-messages.ts'
+import { SkeletonRows } from '../Skeleton.tsx'
 import css from './RedisWorkbench.module.css'
 
 /** Redis 固定 DB 编号(单机 0-15)。 */
@@ -1164,10 +1166,20 @@ export function RedisWorkbench({ asset, onClose }: { asset: RustAsset; onClose?:
                               {REDIS_TYPE_FILTERS.map(t => <option key={t} value={t}>{t === '' ? '全部' : t}</option>)}
                             </select>
                           </div>
+                          {entry === undefined && (
+                            <div className={css.dbLoadingSkeleton} aria-hidden="true">
+                              <SkeletonRows rows={3} widths={['84%', '68%', '76%']} rowHeight={11} gap={8} />
+                            </div>
+                          )}
                           {entry === undefined && <div className={css.dbStatus}>加载键…</div>}
                           {entry !== undefined && entry.loading && (
-                            <div className={css.dbStatus} data-testid="redis-scan-progress">
-                              <span>正在加载键… {entry.keys.length.toLocaleString()}{entry.size > 0 ? ` / ${entry.size.toLocaleString()}` : ''}</span>
+                            <div className={css.dbLoading}>
+                              <div className={css.dbLoadingSkeleton} aria-hidden="true">
+                                <SkeletonRows rows={4} widths={['86%', '66%', '78%', '58%']} rowHeight={11} gap={8} />
+                              </div>
+                              <div className={css.dbStatus} data-testid="redis-scan-progress">
+                                <span>正在加载键… {entry.keys.length.toLocaleString()}{entry.size > 0 ? ` / ${entry.size.toLocaleString()}` : ''}</span>
+                              </div>
                             </div>
                           )}
                           {entry !== undefined && !entry.loading && entry.error !== null && (
@@ -1264,6 +1276,7 @@ export function RedisWorkbench({ asset, onClose }: { asset: RustAsset; onClose?:
                     />
                   ) : (
                     <div className={css.placeholder}>
+                      <span className={css.placeholderIcon} aria-hidden="true"><IconDataOutlineMedium size={30} /></span>
                       <div className={css.placeholderTitle}>未选择 Key</div>
                       <div className={css.placeholderDesc}>在左侧展开一个 db,点击 key 查看 / 编辑</div>
                     </div>

@@ -13,7 +13,7 @@ StarHub 是 DevOps 桌面应用,单一窗口整合:数据库客户端(MySQL / Po
 | 仓库 | https://github.com/dabaicai001/starhub |
 | 主分支 | `main` |
 | 协议 | MIT |
-| 当前版本 | v0.153.17(**连接中心交互升级：收藏、最近使用、一键引用给 AI、搜索快捷键与空态引导**。资产行新增「引用给 AI」快捷按钮（原先只在右键菜单里）；收藏经 `update_asset` 的 `favorite` 字段持久化并在各分组内置顶，右键/更多菜单可收藏或取消收藏；打开过的连接按本机 localStorage 记录为「最近使用」快捷行（最多 4 个，不依赖 sidecar 尚未写入的 `last_used_at`）。搜索框支持按 `/` 聚焦、回车打开首个匹配；空连接列表改为三步引导（新建连接 → 打开工作台 → 在对话里 `@` 引用资产）。新增文案全部走中英字典。) |
+| 当前版本 | v0.153.18(**资产工作台统一骨架屏与微动效**。新增共享 `Skeleton` 组件（扫光使用 token 混色、`prefers-reduced-motion` 下退化为静态块），接入 DB 库表树与占位预览、Redis 键列表与值编辑器、ES 连接/索引/搜索/文档/映射、Docker 连接/容器/镜像/日志/统计、SSH 终端连接中；原来的纯文字"加载中"改为保留可读状态文案的骨架屏。页面入场、弹窗/遮罩、toast、页签、按钮、输入框补上 `--ds-transition-duration*` 的淡入与颜色/边框过渡，所有交互控件补 `focus-visible` 焦点环；Docker 概览改成卡片式统计、Redis 未选 Key 空态加图标卡片、ES 面板与表格表面收圆、DB 占位图标统一为 56px 卡片。仍只用 `--dsw-*` token，不新增断点（窄宽度沿用既有 container/media query），`prefers-reduced-motion` 下动效关闭。相关 5 个工作台文件 294 项既有用例与新增 `Skeleton` 2 项用例通过，`build:window` 通过；全量 vitest 本机内存不足，以 GitHub CI 为准。) |
 
 ## 架构一句话
 
@@ -152,4 +152,4 @@ npm run version              # 版本号同步(见下)
 
 ---
 
-*最后更新: 2026-12-29 (v0.153.17)*
+*最后更新: 2026-12-30 (v0.153.18)*

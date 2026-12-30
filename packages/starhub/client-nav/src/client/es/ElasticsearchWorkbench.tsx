@@ -38,6 +38,7 @@ import { healthColor, fieldTypeColor } from './es-service.ts'
 import { ContextMenu, useContextMenu } from '../ContextMenu.tsx'
 import { TabPane } from '../TabPane.tsx'
 import { interactionMessages } from '../interaction-messages.ts'
+import { Skeleton, SkeletonRows } from '../Skeleton.tsx'
 import css from './ElasticsearchWorkbench.module.css'
 
 /** Connection state. */
@@ -498,7 +499,17 @@ export function ElasticsearchWorkbench({ asset, onClose }: ElasticsearchWorkbenc
     return String(primitive)
   }, [])
   if (connState === 'connecting') {
-    return <div className={css.frame}><div className={css.center} role="status">{messages.connecting}</div></div>
+    return (
+      <div className={css.frame}>
+        <div className={css.center} role="status">
+          <div className={css.connectingSkeleton} aria-hidden="true">
+            <Skeleton width={170} height={18} />
+            <SkeletonRows rows={4} widths={['92%', '76%', '84%', '62%']} rowHeight={12} gap={10} />
+          </div>
+          <span>{messages.connecting}</span>
+        </div>
+      </div>
+    )
   }
   if (connState === 'error') {
     // v8 ignore next 1 -- error 态下 error 恒非空(fail 已 setError),回退文案不可达
@@ -553,7 +564,12 @@ export function ElasticsearchWorkbench({ asset, onClose }: ElasticsearchWorkbenc
               <button type="button" className={css.smallBtn} onClick={() => void reloadIndices()}>刷新</button>
             </div>
           </div>
-          {indicesLoading && indices.length === 0 && <div className={css.empty}>正在加载索引…</div>}
+          {indicesLoading && indices.length === 0 && (
+            <div className={css.loadingBlock}>
+              <SkeletonRows rows={6} widths={['92%', '74%', '84%', '66%', '88%', '58%']} rowHeight={15} gap={10} />
+              <div className={css.empty}>正在加载索引…</div>
+            </div>
+          )}
           {!indicesLoading && (
             <div className={css.indexTableWrap}>
               <table className={css.table}>
@@ -645,7 +661,12 @@ export function ElasticsearchWorkbench({ asset, onClose }: ElasticsearchWorkbenc
               </>
             )}
             {result === null && !searchLoading && <div className={css.empty}>输入 DSL 并执行查询</div>}
-            {result === null && searchLoading && <div className={css.empty}>查询中…</div>}
+            {result === null && searchLoading && (
+              <div className={css.loadingBlock}>
+                <SkeletonRows rows={5} widths={['88%', '70%', '80%', '62%', '74%']} rowHeight={14} gap={10} />
+                <div className={css.empty}>查询中…</div>
+              </div>
+            )}
           </div>
         </div>
       </TabPane>
@@ -697,7 +718,12 @@ export function ElasticsearchWorkbench({ asset, onClose }: ElasticsearchWorkbenc
                 <span className={css.spacer2} />
                 <button type="button" className={css.primaryBtn} onClick={openDocCreate}>新建文档</button>
               </div>
-              {docLoading && docResult === null && <div className={css.empty}>正在加载文档…</div>}
+              {docLoading && docResult === null && (
+                <div className={css.loadingBlock}>
+                  <SkeletonRows rows={5} widths={['90%', '72%', '82%', '64%', '78%']} rowHeight={14} gap={10} />
+                  <div className={css.empty}>正在加载文档…</div>
+                </div>
+              )}
               {!docLoading && docResult === null && <div className={css.empty}>无法加载文档</div>}
               {docResult !== null && (
                 <>
@@ -754,7 +780,10 @@ export function ElasticsearchWorkbench({ asset, onClose }: ElasticsearchWorkbenc
           </TabPane>
         </div>
         {mappingLoading && mapping === null && indexSubTab === 'mapping' && (
-          <div className={`${css.body} ${css.empty}`}>正在加载索引详情…</div>
+          <div className={`${css.body} ${css.loadingBody}`}>
+            <SkeletonRows rows={5} widths={['82%', '68%', '76%', '60%', '72%']} rowHeight={13} gap={10} />
+            <div className={css.empty}>正在加载索引详情…</div>
+          </div>
         )}
         </>
         )}

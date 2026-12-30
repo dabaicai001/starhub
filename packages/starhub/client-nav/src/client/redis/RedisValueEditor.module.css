@@ -89,3 +89,36 @@
 .secondaryButton:disabled { opacity: 0.4; cursor: default; }
 .primaryButton { background: var(--dsw-alias-state-business-primary); border: 1px solid transparent; color: var(--dsw-alias-label-primary-inverted); border-radius: var(--dsw-radius-sm); padding: 6px 14px; font-size: 12px; cursor: pointer; }
 .primaryButton:disabled { opacity: 0.4; cursor: default; }
+
+/* Value loading skeleton and gentle editor entry. */
+.loadingEditor {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 20px;
+}
+
+.editorSkeleton { width: min(100%, 560px); }
+
+.secondaryButton:focus-visible,
+.primaryButton:focus-visible,
+.miniButton:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+@keyframes redis-editor-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .editor { animation: redis-editor-in var(--ds-transition-duration) var(--ds-ease-in-out) both; }
+  .secondaryButton,
+  .primaryButton {
+    transition:
+      background-color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      border-color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      opacity var(--ds-transition-duration-fast) var(--ds-ease-in-out);
+  }
+}

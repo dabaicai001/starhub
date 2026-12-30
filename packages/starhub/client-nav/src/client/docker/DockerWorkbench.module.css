@@ -139,3 +139,121 @@
   .rowInfo { flex-basis: 100%; }
   .rowActions { margin-inline-start: auto; }
 }
+
+/* ── Loading, motion and card surfaces ─────────────────────────── */
+
+.connecting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+
+.connectSkeleton {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(720px, 100%);
+  padding: 18px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.connectCards { display: flex; gap: 10px; }
+.connectCards > * { flex: 1; min-width: 0; }
+
+.listSkeleton {
+  box-sizing: border-box;
+  width: min(100%, 760px);
+  padding: 14px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.loadingDetail { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.loadingDetail > div { max-width: 720px; }
+
+.dash { gap: 8px; padding: 10px 14px; }
+.dashCard {
+  min-width: 104px;
+  padding: 10px 14px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-base);
+}
+
+.row { padding: 8px; border-radius: var(--dsw-radius-md); }
+.imgRow, .listHead { padding-inline: 8px; border-radius: var(--dsw-radius-md); }
+.statCell { border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-1); }
+
+.iconButton:focus-visible,
+.closeButton:focus-visible,
+.contentTab:focus-visible,
+.contentTabActive:focus-visible,
+.toolIcon:focus-visible,
+.toolIconDanger:focus-visible,
+.rowAction:focus-visible,
+.dangerButton:focus-visible,
+.retryButton:focus-visible,
+.inlineButton:focus-visible,
+.modalButton:focus-visible,
+.modalPrimary:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+@keyframes docker-workbench-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes docker-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel { animation: docker-workbench-in var(--ds-transition-duration) var(--ds-ease-in-out) both; }
+  .modalBackdrop { animation: docker-backdrop-in var(--ds-transition-duration-fast) var(--ds-ease-in-out); }
+  .modal, .logModal { animation: docker-workbench-in var(--ds-transition-duration) var(--ds-ease-in-out) both; }
+  .toast { animation: docker-workbench-in var(--ds-transition-duration) var(--ds-ease-in-out) both; }
+  .iconButton,
+  .closeButton,
+  .contentTab,
+  .contentTabActive,
+  .toolIcon,
+  .toolIconDanger,
+  .rowAction,
+  .dangerButton,
+  .retryButton,
+  .inlineButton,
+  .modalButton,
+  .modalPrimary,
+  .statCell,
+  .dashCard,
+  .row,
+  .imgRow {
+    transition:
+      background-color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      border-color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      box-shadow var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      opacity var(--ds-transition-duration-fast) var(--ds-ease-in-out);
+  }
+  .row:hover,
+  .imgRow:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+@media (max-width: 680px) {
+  .dash { padding-inline: 10px; }
+  .dashCard { min-width: 0; flex: 1 1 86px; padding-block: 6px; }
+}

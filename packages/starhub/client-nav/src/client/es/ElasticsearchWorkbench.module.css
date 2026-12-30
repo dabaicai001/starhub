@@ -110,3 +110,89 @@
 :global(.embedded-workbench) .title {
   display: none;
 }
+
+/* ── Loading skeletons, motion and softer surfaces ─────────────── */
+
+.body { padding: 16px 18px 20px; }
+
+.connectingSkeleton {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(520px, 100%);
+  padding: 22px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.loadingBlock { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.loadingBlock .empty { padding: 2px 0; }
+.loadingBody { display: flex; flex-direction: column; gap: 12px; }
+
+.dslPanel {
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--dsw-radius-md);
+}
+
+.resultToolbar { padding: 9px 12px; border-radius: var(--dsw-radius-md) var(--dsw-radius-md) 0 0; }
+.tableWrap { border-radius: 0 0 var(--dsw-radius-md) var(--dsw-radius-md); background: var(--dsw-alias-bg-layer-1); }
+.jsonView { border-radius: 0 0 var(--dsw-radius-md) var(--dsw-radius-md); }
+.table th { background: var(--dsw-alias-bg-layer-2); }
+
+.tabs button:focus-visible,
+.headerBtn:focus-visible,
+.closeBtn:focus-visible,
+.smallBtn:focus-visible,
+.primaryBtn:focus-visible,
+.dangerBtn:focus-visible,
+.toggle:focus-visible,
+.toggleActive:focus-visible,
+.subTab:focus-visible,
+.subTabActive:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+@keyframes es-workbench-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes es-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .frame { animation: es-workbench-in var(--ds-transition-duration) var(--ds-ease-in-out) both; }
+  .backdrop { animation: es-backdrop-in var(--ds-transition-duration-fast) var(--ds-ease-in-out); }
+  .dialog { animation: es-workbench-in var(--ds-transition-duration) var(--ds-ease-in-out) both; }
+  .tabs button,
+  .headerBtn,
+  .closeBtn,
+  .smallBtn,
+  .primaryBtn,
+  .dangerBtn,
+  .toggle,
+  .toggleActive,
+  .subTab,
+  .subTabActive,
+  .input,
+  .dslEditor,
+  .link {
+    transition:
+      background-color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      border-color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      box-shadow var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      opacity var(--ds-transition-duration-fast) var(--ds-ease-in-out);
+  }
+  .table tbody tr { transition: background-color var(--ds-transition-duration-fast) var(--ds-ease-in-out); }
+}
+
+@media (max-width: 560px) {
+  .body { padding-inline: 10px; }
+}

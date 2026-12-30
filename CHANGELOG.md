@@ -9,6 +9,12 @@
 
 ---
 
+## [0.153.18] - 2026-12-30
+
+### 变更
+
+- **资产工作台统一骨架屏与微动效**。新增共享 `Skeleton` 组件（扫光使用 token 混色、`prefers-reduced-motion` 下退化为静态块），接入 DB 库表树与占位预览、Redis 键列表与值编辑器、ES 连接/索引/搜索/文档/映射、Docker 连接/容器/镜像/日志/统计、SSH 终端连接中；原来的纯文字"加载中"改为保留可读状态文案的骨架屏。页面入场、弹窗/遮罩、toast、页签、按钮、输入框补上 `--ds-transition-duration*` 的淡入与颜色/边框过渡，所有交互控件补 `focus-visible` 焦点环；Docker 概览改成卡片式统计、Redis 未选 Key 空态加图标卡片、ES 面板与表格表面收圆、DB 占位图标统一为 56px 卡片。仍只用 `--dsw-*` token，不新增断点（窄宽度沿用既有 container/media query），`prefers-reduced-motion` 下动效关闭。相关 5 个工作台文件 294 项既有用例与新增 `Skeleton` 2 项用例通过，`build:window` 通过；全量 vitest 本机内存不足，以 GitHub CI 为准。
+
 ## [0.153.17] - 2026-12-29
 
 ### 新增

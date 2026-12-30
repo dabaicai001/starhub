@@ -1,0 +1,36 @@
+/* Shared skeleton placeholders. The static base is visible under
+   prefers-reduced-motion; the sweep only runs when motion is welcome. */
+
+.skeleton {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  border-radius: var(--dsw-radius-sm);
+  background: color-mix(in srgb, var(--dsw-alias-interactive-bg-hover) 78%, var(--dsw-alias-bg-layer-2));
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+
+@keyframes starhub-skeleton-sweep {
+  from { background-position: 130% 0; }
+  to { background-position: -130% 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    background-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--dsw-alias-label-primary) 9%, transparent) 45%,
+      transparent 90%
+    );
+    background-repeat: no-repeat;
+    background-size: 240% 100%;
+    animation: starhub-skeleton-sweep 1.5s var(--ds-ease-in-out) infinite;
+  }
+}

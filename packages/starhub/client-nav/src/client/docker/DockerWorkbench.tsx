@@ -32,6 +32,7 @@ import {
 import { DockerExecTerminal } from './DockerExecTerminal.tsx'
 import { TabPane } from '../TabPane.tsx'
 import { interactionMessages } from '../interaction-messages.ts'
+import { Skeleton, SkeletonRows } from '../Skeleton.tsx'
 import css from './DockerWorkbench.module.css'
 
 /** Docker 连接参数(把资产 config 转成 DockerConnectParams;键与 Vue docker.ts 同契约)。 */
@@ -395,7 +396,19 @@ export function DockerWorkbench({ asset, onClose }: { asset: RustAsset; onClose?
           </div>
         )}
 
-        {!connected && connectError === null && <div className={css.connecting} role="status">{messages.connecting}</div>}
+        {!connected && connectError === null && (
+          <div className={css.connecting} role="status">
+            <div className={css.connectSkeleton} aria-hidden="true">
+              <div className={css.connectCards}>
+                <Skeleton height={56} />
+                <Skeleton height={56} />
+                <Skeleton height={56} />
+              </div>
+              <SkeletonRows rows={4} widths={['88%', '72%', '80%', '60%']} rowHeight={14} gap={10} />
+            </div>
+            <span>{messages.connecting}</span>
+          </div>
+        )}
 
         {connected && (
           <div className={css.workspace}>
@@ -530,7 +543,14 @@ function ContainersView({
   onToggleStats: (c: ContainerInfo) => void
   onExec: (c: ContainerInfo) => void
 }) {
-  if (load.loading) return <div className={css.status}>加载容器…</div>
+  if (load.loading) return (
+    <div className={css.status}>
+      <div className={css.listSkeleton} aria-hidden="true">
+        <SkeletonRows rows={5} widths={['86%', '70%', '78%', '64%', '82%']} rowHeight={16} gap={14} />
+      </div>
+      <span>加载容器…</span>
+    </div>
+  )
   if (load.error !== null) return (
     <div className={css.status}>
       <span>加载失败:{load.error}</span>
@@ -633,7 +653,12 @@ function LogsModal({ open, onClose, onRefresh }: {
             <button type="button" className={css.toolIcon} onClick={onClose} title="关闭日志" aria-label="关闭日志"><IconCloseOutlineMedium size={16} /></button>
           </div>
         </header>
-        {logs.loading && <div className={css.detailStatus}>加载日志…</div>}
+        {logs.loading && (
+          <div className={`${css.detailStatus} ${css.loadingDetail}`} role="status">
+            <SkeletonRows rows={5} widths={['72%', '48%', '64%', '54%', '70%']} rowHeight={12} gap={10} />
+            <span>加载日志…</span>
+          </div>
+        )}
         {logs.error !== null && <div className={css.detailStatus}>日志加载失败:{logs.error}</div>}
         {!logs.loading && logs.error === null && (logs.items.length === 0 ? <div className={css.detailStatus}>暂无日志。</div> : (
           <div className={css.logBody}>
@@ -652,7 +677,12 @@ function LogsModal({ open, onClose, onRefresh }: {
 
 /** 统计展开区(CPU/内存/网络/BLOCK I/O/PIDs)。 */
 function StatsView({ load }: { load: { stats: ContainerStats | null; loading: boolean; error: string | null } }) {
-  if (load.loading) return <div className={css.detailStatus}>加载统计…</div>
+  if (load.loading) return (
+    <div className={`${css.detailStatus} ${css.loadingDetail}`} role="status">
+      <SkeletonRows rows={2} rowHeight={40} gap={8} />
+      <span>加载统计…</span>
+    </div>
+  )
   if (load.error !== null || load.stats === null) return <div className={css.detailStatus}>{load.error ?? '暂无统计。'}</div>
   const s = load.stats
   return (
@@ -686,7 +716,14 @@ function ImagesView({ load, onRefresh, onPullOpen, onRemove }: {
   onPullOpen: () => void
   onRemove: (img: ImageInfo) => void
 }) {
-  if (load.loading) return <div className={css.status}>加载镜像…</div>
+  if (load.loading) return (
+    <div className={css.status}>
+      <div className={css.listSkeleton} aria-hidden="true">
+        <SkeletonRows rows={5} widths={['84%', '68%', '76%', '62%', '80%']} rowHeight={16} gap={14} />
+      </div>
+      <span>加载镜像…</span>
+    </div>
+  )
   if (load.error !== null) return (
     <div className={css.status}>
       <span>加载失败:{load.error}</span>

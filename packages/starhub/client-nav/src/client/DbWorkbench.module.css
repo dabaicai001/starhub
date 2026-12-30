@@ -294,3 +294,83 @@
   .dbSelect { max-width: min(200px, 40cqi); }
   .ddlBackdrop { padding: 12px; }
 }
+
+/* ── Placeholder skeleton, motion and interactive transitions ─── */
+
+.placeholderSkeleton { width: min(360px, 78%); margin-top: 10px; opacity: 0.9; }
+
+.placeholderIcon {
+  display: inline-flex;
+  width: 56px;
+  height: 56px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.treeRow:focus-visible,
+.tableRow:focus-visible,
+.treeGroupHead:focus-visible,
+.iconButton:focus-visible,
+.iconChip:focus-visible,
+.closeBtn:focus-visible,
+.treeRefresh:focus-visible,
+.queryTab:focus-visible,
+.queryTabNew:focus-visible,
+.resultTab:focus-visible,
+.resultTabActive:focus-visible,
+.sqlBarBtn:focus-visible,
+.sqlRunBtn:focus-visible,
+.errorRetry:focus-visible,
+.errorBannerClose:focus-visible,
+.ddlCopy:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+@keyframes db-workbench-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes db-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel { animation: db-workbench-in var(--ds-transition-duration) var(--ds-ease-in-out) both; }
+  .ddlBackdrop { animation: db-backdrop-in var(--ds-transition-duration-fast) var(--ds-ease-in-out); }
+  .ddlPanel { animation: db-workbench-in var(--ds-transition-duration) var(--ds-ease-in-out) both; }
+  .iconButton,
+  .iconChip,
+  .closeBtn,
+  .treeRefresh,
+  .treeGroupHead,
+  .treeRow,
+  .tableRow,
+  .treeChevron,
+  .queryTab,
+  .queryTabNew,
+  .resultTab,
+  .resultTabActive,
+  .sqlBarBtn,
+  .sqlRunBtn,
+  .errorRetry,
+  .errorBannerClose,
+  .ddlCopy,
+  .treeSearch,
+  .dbSelect,
+  .rowLimitSelect {
+    transition:
+      background-color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      border-color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      box-shadow var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+      opacity var(--ds-transition-duration-fast) var(--ds-ease-in-out);
+  }
+}

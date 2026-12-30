@@ -1642,3 +1642,61 @@
     transition: none;
   }
 }
+
+/* ── Connecting skeleton (v0.153.18) ───────────────────────────── */
+
+.connectOverlay {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 92%, transparent);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+
+.connectSkeleton {
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  padding: 20px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.connectHint {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+}
+
+.headerAction:focus-visible,
+.headerActionActive:focus-visible,
+.iconButton:focus-visible,
+.referenceAction:focus-visible,
+.reconnectAction:focus-visible,
+.broadcastAction:focus-visible,
+.fontButton:focus-visible,
+.toolButton:focus-visible,
+.quickCommand:focus-visible,
+.quickEmpty:focus-visible,
+.quickIconButton:focus-visible,
+.workspaceTab:focus-visible,
+.workspaceTabActive:focus-visible,
+.sidePanelClose:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+
+@keyframes starhub-connect-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .connectOverlay { animation: starhub-connect-in var(--ds-transition-duration) var(--ds-ease-in-out) both; }
+}
